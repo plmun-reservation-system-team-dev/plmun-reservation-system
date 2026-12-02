@@ -620,7 +620,7 @@ window.LocalAPI = (() => {
     if (method === 'GET') {
       const PS = ['Unpaid', 'Paid', 'Waived'];
       const rows = db.pen.map(p => { const b = find(db.bor, 'borrowing_id', p.borrowing_id), r = find(db.res, 'reservation_id', b.reservation_id), u = find(db.users, 'user_id', r.user_id);
-        return { ...p, amount: Number(p.amount), event_name: r.event_name, event_date: r.event_date, full_name: fullName(u), email: u.email, expected_return_datetime: b.expected_return_datetime, _uid: r.user_id }; })
+        return { ...p, amount: Number(p.amount), event_name: r.event_name, event_date: r.event_date, full_name: fullName(u), email: u.email, id_number: u.id_number || '', expected_return_datetime: b.expected_return_datetime, _uid: r.user_id }; })
         .filter(p => (me.role !== 'user' || p._uid === me.id) && (!q.get('status') || p.penalty_status === q.get('status')))
         .sort((a, b) => order(a.penalty_status, PS) - order(b.penalty_status, PS) || b.assessed_at.localeCompare(a.assessed_at));
       rows.forEach(r => delete r._uid);
@@ -629,7 +629,13 @@ window.LocalAPI = (() => {
     const a = needAdmin();
     if (body.action === 'status') {
       if (!['Unpaid', 'Paid', 'Waived'].includes(body.status)) fail('Invalid status.');
-      const p = find(db.pen, 'penalty_id', +body.id); if (p) { p.penalty_status = body.status; p.assessed_by = p.assessed_by ?? a.id; } return {};
+      const p = find(db.pen, 'penalty_id', +body.id);
+      if (p) {
+        const settled = body.status !== 'Unpaid';   // remember when / by whom it was paid or waived (printed on the receipt)
+        if (settled && p.penalty_status !== body.status) { p.settled_at = now(); p.settled_by = a.name || null; } else if (!settled) { p.settled_at = null; p.settled_by = null; }
+        p.penalty_status = body.status; p.assessed_by = p.assessed_by ?? a.id;
+      }
+      return {};
     }
     if (body.action === 'create') {
       const amt = +body.amount || 0;
@@ -809,8 +815,15 @@ window.LocalAPI = (() => {
     await rpc('apply_changes', { changes });
     baseline = JSON.parse(JSON.stringify(db));
   }
+  // the saved request items of the signed-in person (kept in their own row, not in the shared snapshot)
+  async function cloudCart(method, body) {
+    if (method === 'GET') return { cart: await rpc('get_my_cart') };
+    await rpc('save_my_cart', { p_items: Array.isArray(body.items) ? body.items : [], p_at: Math.floor(+body.at || Date.now()) });
+    return {};
+  }
   async function cloudCall(file, query, { method = 'GET', body = null, form = null } = {}) {
     if (file === 'auth.php') return { ok: true, ...await cloudAuth(new URLSearchParams(query || '').get('action'), body || {}) };
+    if (file === 'cart.php') return { ok: true, ...await cloudCart(method, body || {}) };
     for (let attempt = 0; ; attempt++) {
       await cloudSnapshot();
       if (!E[file]) fail('Unknown endpoint.', 404);
