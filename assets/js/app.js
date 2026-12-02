@@ -138,16 +138,67 @@ const App = (() => {
   const picture = e => e.image ? `<img src="${/^data:/.test(e.image) ? e.image : asset(esc(e.image))}" alt="${esc(e.equipment_name)}">` : icon(e);
   const thumb = (e, h = 150) => `<div class="thumb" style="height:${h}px">${picture(e)}</div>`;
 
-  // ---- cart (kept in this browser until the request is submitted) ----
-  const cart = {
-    get() { try { return JSON.parse(localStorage.getItem('plm_cart') || '[]'); } catch { return []; } },
-    set(c) { localStorage.setItem('plm_cart', JSON.stringify(c)); paintCart(); },
-    add(e, qty = 1) { const c = this.get(), f = c.find(x => x.id === e.equipment_id);
-      if (f) f.qty += qty; else c.push({ id: e.equipment_id, name: e.equipment_name, cat: e.category_name, image: e.image || null, qty }); this.set(c); },
-    remove(id) { this.set(this.get().filter(x => x.id !== id)); },
-    clear() { this.set([]); },
-    count() { return this.get().reduce((a, x) => a + x.qty, 0); },
-  };
+  // ---- cart: saved per account. It stays in this browser after logging out and, when the site is online, is also saved
+  //      in the database so the same items are waiting after signing in again (even on another phone or computer). ----
+  const cart = (() => {
+    let owner = null, pushing = null, again = false;
+    const K = o => 'plm_cart_' + o, KAT = o => 'plm_cart_at_' + o, KDIRTY = o => 'plm_cart_dirty_' + o;
+    const SYNCED = o => 'plm_cart_synced_' + o, NOCLOUD = 'plm_cart_nocloud';
+    const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+    const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} }, del: k => { try { sessionStorage.removeItem(k); } catch (e) {} } };
+    const read = (o = owner) => { if (!o) return []; try { const v = JSON.parse(ls.get(K(o)) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+    const write = (items, at = Date.now(), o = owner) => { ls.set(K(o), JSON.stringify(items)); ls.set(KAT(o), String(at)); };
+    // photos uploaded from the Inventory page are big data: links; the online copy keeps only the small fields
+    const slim = c => c.map(i => ({ id: i.id, name: i.name, cat: i.cat, qty: i.qty, ...(i.image && !/^data:/.test(i.image) ? { image: i.image } : {}) }));
+
+    async function push() {   // upload this account's cart; remembers "not uploaded yet" until it succeeds
+      if (!owner || ss.get(NOCLOUD) || !(await isLocal())) return;
+      if (pushing) { again = true; return pushing; }
+      const o = owner;
+      pushing = (async () => {
+        try {
+          do {
+            again = false;
+            try { await apiCall('cart.php', { method: 'POST', body: { items: slim(read(o)), at: +ls.get(KAT(o)) || Date.now() } }); if (!again) ls.del(KDIRTY(o)); }
+            catch (e) { if (e && e.status === 404) ss.set(NOCLOUD, '1'); break; }   // 404 = the online cart is not set up in the database yet
+          } while (again);
+        } finally { pushing = null; }
+      })();
+      return pushing;
+    }
+    return {
+      get() { return read(); },
+      set(c) { if (!owner) return; write(c); ls.set(KDIRTY(owner), '1'); paintCart(); push(); },
+      add(e, qty = 1) { const c = this.get(), f = c.find(x => x.id === e.equipment_id);
+        if (f) f.qty += qty; else c.push({ id: e.equipment_id, name: e.equipment_name, cat: e.category_name, image: e.image || null, qty }); this.set(c); },
+      remove(id) { this.set(this.get().filter(x => x.id !== id)); },
+      clear() { this.set([]); },
+      count() { return this.get().reduce((a, x) => a + x.qty, 0); },
+      // called once the signed-in person is known: picks this person's cart and brings it up to date with the database
+      async attach(uid) {
+        owner = uid; if (!owner) return;
+        const old = ls.get('plm_cart');   // cart saved by an earlier version of the site (one cart for the whole browser)
+        if (old != null) { ls.del('plm_cart'); try { const v = JSON.parse(old); if (Array.isArray(v) && v.length && !read().length) { write(v); ls.set(KDIRTY(owner), '1'); } } catch (e) {} }
+        try {
+          if (!(await isLocal()) || ss.get(NOCLOUD)) return;
+          if (ls.get(KDIRTY(owner))) { await push(); return; }   // changes made here that the database has not received yet
+          if (ss.get(SYNCED(owner))) return;                       // already refreshed in this browser tab
+          const r = await apiCall('cart.php'), remote = r && r.cart;
+          ss.set(SYNCED(owner), '1');
+          const mine = read();
+          if (remote && Array.isArray(remote.items)) {
+            if (!mine.length || +remote.at > (+ls.get(KAT(owner)) || 0)) {
+              const keep = new Map(mine.map(i => [i.id, i]));   // keep the photos this browser already knows about
+              write(remote.items.map(i => ({ ...i, image: i.image || (keep.get(i.id) || {}).image || null })), +remote.at || Date.now());
+            } else if (mine.length) { ls.set(KDIRTY(owner), '1'); await push(); }
+          } else if (mine.length) { ls.set(KDIRTY(owner), '1'); await push(); }   // nothing online yet: upload what is here
+        } catch (e) { if (e && e.status === 404) ss.set(NOCLOUD, '1'); }
+      },
+      // before logging out: make sure the database has the latest cart (the login token stops working right after)
+      async flush() { if (owner && ls.get(KDIRTY(owner))) await Promise.race([push(), new Promise(ok => setTimeout(ok, 4000))]); },
+      signOut() { if (owner) ss.del(SYNCED(owner)); owner = null; },   // the items stay saved for the next login
+    };
+  })();
   const paintCart = () => { const el = document.getElementById('cartPip'); if (el) { const n = cart.count(); el.textContent = n; el.hidden = !n; } };
 
   // ---- ui bits ----
@@ -263,7 +314,8 @@ const App = (() => {
     if (need === 'admin' && user.role !== 'admin') { go('home'); return new Promise(() => {}); }
     if (need === 'user' && user.role === 'admin') { go('admin-dashboard'); return new Promise(() => {}); }
 
-    const logout = async () => { await post('auth.php?action=logout', {}); cart.clear(); go('login'); };
+    if (user.role === 'user') await cart.attach(user.id);   // load this person's saved request items
+    const logout = async () => { try { await cart.flush(); } catch (e) {} await post('auth.php?action=logout', {}); cart.signOut(); go('login'); };
     const isAdmin = user.role === 'admin';
     const link = ([p, l, ic]) => `<a class="nl ${p === active ? 'on' : ''}" href="${url(p)}">${ic}<span>${l}</span>${p === 'reserve' ? '<span class="pip" id="cartPip" hidden>0</span>' : ''}${p === 'my-penalties' && user.unpaid > 0 ? '<span class="pip red">!</span>' : ''}</a>`;
     const nav = document.getElementById('nav');
@@ -310,9 +362,88 @@ const App = (() => {
     document.head.append(Object.assign(document.createElement('script'), { src: asset('assets/js/chatbot.js'), defer: true }));
     return user;
   }
+  // ---- penalty receipt: preview, print / save as PDF, download. Works for Unpaid, Paid and Waived penalties. ----
+  const RC = {
+    Unpaid: { title: 'Penalty Statement', tone: '#b3261e', tint: '#fdeceb', stamp: 'UNPAID' },
+    Paid:   { title: 'Payment Receipt',   tone: '#1a7a43', tint: '#e8f5ec', stamp: 'PAID' },
+    Waived: { title: 'Waiver Receipt',    tone: '#8a5d00', tint: '#fff4d6', stamp: 'WAIVED' },
+  };
+  let logoP;
+  const logoData = () => logoP || (logoP = fetch(asset('assets/img/logo.png')).then(r => r.blob())
+    .then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); })).catch(() => ''));
+  const refNo = p => 'PLM-PEN-' + String(p.penalty_id).padStart(6, '0');
+  function receiptHTML(p, logo) {
+    const st = RC[p.penalty_status] || RC.Unpaid, status = RC[p.penalty_status] ? p.penalty_status : 'Unpaid';
+    const amt = Number(p.amount) || 0, paid = status === 'Paid' ? amt : 0, waived = status === 'Waived' ? amt : 0, due = status === 'Unpaid' ? amt : 0;
+    const when = p.settled_at ? datetime(p.settled_at) : '', by = p.settled_by ? esc(p.settled_by) : '';
+    const line = (l, v) => `<tr><th>${l}</th><td>${v}</td></tr>`;
+    const banner = status === 'Unpaid'
+      ? `<b>Outstanding balance: ${money(due)}.</b> Please settle this in person at the Property Office. This statement is not proof of payment.`
+      : status === 'Paid'
+        ? `<b>Paid in full${when ? ' on ' + esc(when) : ''}.</b> Balance remaining: ${money(0)}.`
+        : `<b>Fee waived${when ? ' on ' + esc(when) : ''}.</b> The Property Office waived ${money(waived)}. Nothing is payable for this penalty.`;
+    const sign = l => `<div class="sig"><span></span>${l}</div>`;
+    const settle = status === 'Unpaid'
+      ? `<h3>How to settle</h3><p>Go to the PLMun Property Office and show this statement or quote reference <b>${refNo(p)}</b>. Penalties are paid in person. Until this balance is settled, new reservations stay blocked.</p>
+         <div class="office"><b>For office use</b><div class="sigs">${sign('Amount received')}${sign('O.R. no. / date')}${sign('Property Office signature')}</div></div>`
+      : status === 'Paid'
+        ? `<h3>Payment details</h3><table class="kv">${line('Status', 'PAID')}${line('Amount paid', money(paid))}${line('Date paid', when ? esc(when) : 'Recorded by the Property Office')}${line('Received by', by || 'Property Office')}</table>
+           <div class="office"><div class="sigs">${sign('Property Office signature')}</div></div>`
+        : `<h3>Waiver details</h3><table class="kv">${line('Status', 'WAIVED (no payment required)')}${line('Amount waived', money(waived))}${line('Date waived', when ? esc(when) : 'Recorded by the Property Office')}${line('Waived by', by || 'Property Office')}</table>
+           <p>This receipt is proof that the fee above was waived by the Property Office and is not collectible.</p>
+           <div class="office"><div class="sigs">${sign('Authorized signature')}</div></div>`;
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${refNo(p)} - ${st.title}</title><style>
+      @page{size:A4;margin:12mm}*{box-sizing:border-box}
+      body{margin:0;background:#f3efe3;font:14px/1.45 Arial,Helvetica,sans-serif;color:#1f2a24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .sheet{position:relative;max-width:760px;margin:0 auto;background:#fff;padding:30px 34px;overflow:hidden}
+      header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #1a4d2e;padding-bottom:14px}
+      header img{width:64px;height:64px;object-fit:contain}header h1{margin:0;font:700 17px/1.2 Georgia,serif;color:#1a4d2e}header p{margin:2px 0 0;color:#5b6b5f;font-size:12px}
+      .bar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:18px 0 12px}.bar h2{margin:0;font:700 24px/1.1 Georgia,serif}.bar span{color:#5b6b5f;font-size:12px}
+      .pill{border:2px solid ${st.tone};color:${st.tone};background:${st.tint};border-radius:8px;padding:6px 16px;font-weight:800;letter-spacing:.12em;font-size:16px;white-space:nowrap}
+      .banner{background:${st.tint};border-left:5px solid ${st.tone};padding:11px 14px;border-radius:6px;margin-bottom:16px}
+      .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:14px}
+      h3{margin:16px 0 6px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#5b6b5f}
+      .two h3{margin-top:0}table{width:100%;border-collapse:collapse}.kv th{width:38%;text-align:left;font-weight:600;color:#5b6b5f;padding:5px 0;vertical-align:top}.kv td{padding:5px 0}
+      .items th,.items td{border:1px solid #e3dcc6;padding:7px 10px;text-align:left;vertical-align:top}.items th{background:#faf6ea;width:34%;font-weight:600}
+      .sumrow{display:flex;align-items:center;gap:18px;margin-top:14px}.stampwrap{flex:1;text-align:center}.tot{width:62%;margin:0}.tot td{padding:6px 10px;border-bottom:1px solid #e3dcc6}.tot td:last-child{text-align:right;white-space:nowrap}
+      .tot tr.due td{font-weight:800;font-size:16px;border-top:2px solid #1f2a24;border-bottom:0;color:${status === 'Unpaid' ? st.tone : '#1f2a24'}}
+      .office{margin-top:14px}.sigs{display:flex;gap:22px;margin-top:26px}.sig{flex:1;max-width:280px;font-size:11px;color:#5b6b5f;text-align:center}.sig span{display:block;border-bottom:1px solid #1f2a24;height:24px;margin-bottom:4px}
+      .stamp{display:inline-block;transform:rotate(-9deg);border:5px double ${st.tone};color:${st.tone};border-radius:12px;padding:4px 22px;font:800 38px/1.1 Arial,sans-serif;letter-spacing:.08em;opacity:.85}
+      footer{margin-top:22px;border-top:1px solid #e3dcc6;padding-top:10px;color:#5b6b5f;font-size:11px;display:flex;justify-content:space-between;gap:12px}
+      @media(max-width:560px){.sheet{padding:18px}.two{grid-template-columns:1fr}.sumrow{flex-direction:column}.tot{width:100%}.stamp{font-size:30px}.sigs{flex-direction:column}}
+      @media print{body{background:#fff}.sheet{max-width:none;padding:0}}
+    </style></head><body><div class="sheet">
+      <header>${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>Pamantasan ng Lungsod ng Muntinlupa</h1><p>Property Office &middot; Equipment Reservation &amp; Borrowing</p></div></header>
+      <div class="bar"><div><h2>${st.title}</h2><span>Reference no. <b>${refNo(p)}</b> &middot; Issued ${esc(datetime(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', ' ')))}</span></div><div class="pill">${st.stamp}</div></div>
+      <div class="banner">${banner}</div>
+      <div class="two"><div><h3>Billed to</h3><table class="kv">${line('Name', esc(p.full_name || '—'))}${p.id_number ? line('ID number', esc(p.id_number)) : ''}${line('E-mail', esc(p.email || '—'))}</table></div>
+        <div><h3>Reservation</h3><table class="kv">${line('Event', esc(p.event_name || '—'))}${line('Event date', p.event_date ? esc(date(p.event_date)) : '—')}${line('Borrowing no.', '#' + esc(p.borrowing_id))}</table></div></div>
+      <h3>Penalty</h3>
+      <table class="items">${line('Type', esc(p.penalty_type || '—'))}${line('Reason', esc(p.reason || '—'))}${line('Date assessed', esc(datetime(p.assessed_at)))}</table>
+      <div class="sumrow"><div class="stampwrap"><div class="stamp">${st.stamp}</div></div><table class="tot"><tr><td>Amount assessed</td><td>${money(amt)}</td></tr><tr><td>Less: paid</td><td>${money(paid)}</td></tr><tr><td>Less: waived</td><td>${money(waived)}</td></tr>
+        <tr class="due"><td>${status === 'Unpaid' ? 'Balance to pay at the office' : 'Balance due'}</td><td>${money(due)}</td></tr></table></div>
+      ${settle}
+      <footer><span>Generated electronically by the PLMun Reservation System. Keep this for your records.</span><span>${refNo(p)}</span></footer>
+    </div></body></html>`;
+  }
+  /** Opens a receipt preview for one penalty row (as returned by penalties.php) with Print / Save as PDF and Download. */
+  async function receipt(p) {
+    const st = RC[p.penalty_status] || RC.Unpaid;
+    const m = modal(`${st.title} · ${refNo(p)}`, `<div class="empty">Preparing receipt…</div>`, { wide: true });
+    const html = receiptHTML(p, await logoData());
+    m.el.innerHTML = `<iframe title="Receipt preview" style="display:block;width:100%;height:min(62vh,640px);border:1px solid #e3dcc6;border-radius:10px;background:#fff"></iframe>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="rcPrint">Print / Save as PDF</button><button class="btn ghost" id="rcDl">Download copy (.html)</button></div>
+      <p class="muted small" style="margin:10px 0 0">To get a PDF, press <b>Print / Save as PDF</b> and choose “Save as PDF” as the printer.</p>`;
+    const fr = m.el.querySelector('iframe'); fr.srcdoc = html;
+    m.el.querySelector('#rcPrint').onclick = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Printing is not available in this browser. Use Download instead.', true); } };
+    m.el.querySelector('#rcDl').onclick = () => {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: `${refNo(p)}-${String(p.penalty_status).toLowerCase()}-receipt.html` });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    };
+  }
   // hides the loading screen once the page frame is ready (a redirect keeps it up until the next page opens)
   const init = async opts => { try { return await initPage(opts); } finally { loader.hide(); } };
-  return { ROOT, IC, MODULES, url, asset, api, post, esc, money, date, time, datetime, badge, stars, today, icon, iconSrc, picture, thumb, cart, toast, modal, equipmentModal, busy, init, dt };
+  return { ROOT, IC, MODULES, url, asset, api, post, esc, money, date, time, datetime, badge, stars, today, icon, iconSrc, picture, thumb, cart, toast, modal, equipmentModal, busy, init, dt, receipt };
 })();
 
 /* Show/hide eye on every password box (login, sign-up ...). Runs once the page's inputs exist. */
