@@ -9,12 +9,13 @@
     $('#flt').innerHTML = ['Unpaid', 'Paid', 'Waived', 'All'].map(s => `<button class="chip ${s === f ? 'on' : ''}" data-f="${s}">${s}</button>`).join('');
     $('#rows').innerHTML = all.filter(p => f === 'All' || p.penalty_status === f).map(p => `<tr><td class="nowrap">${App.date(p.assessed_at.slice(0, 10))}</td><td><b>${E(p.full_name)}</b><br><span class="muted small">${E(p.email)}</span></td>
       <td>${E(p.event_name)}</td><td>${App.badge(p.penalty_type)}</td><td>${E(p.reason || '—')}</td><td class="right nowrap"><b>${App.money(p.amount)}</b></td><td>${App.badge(p.penalty_status)}</td>
-      <td><div class="acts">${p.penalty_status === 'Unpaid' ? `<button class="btn green sm" data-s="Paid" data-id="${p.penalty_id}">Mark paid</button><button class="btn ghost sm" data-s="Waived" data-id="${p.penalty_id}">Waive</button>`
+      <td><div class="acts"><button class="btn ghost sm" data-rc="${p.penalty_id}">Receipt</button>${p.penalty_status === 'Unpaid' ? `<button class="btn green sm" data-s="Paid" data-id="${p.penalty_id}">Mark paid</button><button class="btn ghost sm" data-s="Waived" data-id="${p.penalty_id}">Waive</button>`
         : `<button class="btn ghost sm" data-s="Unpaid" data-id="${p.penalty_id}">Reopen</button>`}</div></td></tr>`).join('')
       || '<tr><td colspan="8"><div class="empty"><b>No penalties</b></div></td></tr>';
   }
   $('#flt').onclick = e => { if (e.target.dataset.f) { f = e.target.dataset.f; load(); } };
-  $('#rows').onclick = async e => { const s = e.target.dataset.s; if (!s) return;
+  $('#rows').onclick = async e => { const rc = e.target.closest('[data-rc]'); if (rc) return App.receipt(all.find(x => x.penalty_id == rc.dataset.rc));
+    const s = e.target.dataset.s; if (!s) return;
     try { await App.post('penalties.php', { action: 'status', id: +e.target.dataset.id, status: s }); App.toast('Penalty marked ' + s); load(); } catch (er) { App.toast(er.message, true); } };
   $('#add').onclick = async () => {
     let bs = []; try { bs = (await App.api('borrowings.php')).borrowings; } catch (e) { return App.toast(e.message, true); }
