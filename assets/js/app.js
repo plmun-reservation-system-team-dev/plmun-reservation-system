@@ -73,17 +73,15 @@ const App = (() => {
     const css = document.createElement('style');
     css.textContent = '#plmunWait{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(248,244,234,.55);cursor:progress}'
       + '#plmunWait.on{display:flex}'
-      + '#plmunWait .pw{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:14px 20px;box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 14px/1.2 system-ui,sans-serif;color:#1a4d2e}'
-      + '#plmunWait .ring{width:22px;height:22px;border:3px solid #e3dcc6;border-top-color:#1a4d2e;border-radius:50%;animation:plmunSpin .8s linear infinite}'
+      + '#plmunWait .pw{display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:14px 24px 14px 18px;box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 14px/1.2 system-ui,sans-serif;color:#1a4d2e}'
       + '#plmunBar{position:fixed;top:0;left:0;height:3px;width:0;z-index:9001;background:#f4c95d;opacity:0;transition:width .6s ease,opacity .3s}'
-      + '#plmunBar.on{opacity:1;width:80%}'
-      + '@keyframes plmunSpin{to{transform:rotate(360deg)}}';
+      + '#plmunBar.on{opacity:1;width:80%}';
     document.head.append(css);
     let box, bar, wShown = 0, rShown = 0;
     const make = () => {
       if (box) return;
       box = document.createElement('div'); box.id = 'plmunWait'; box.setAttribute('role', 'status');
-      box.innerHTML = '<div class="pw"><div class="ring"></div><span>Please wait…</span></div>';
+      box.innerHTML = '<div class="pw"><span class="plm-pulsar" style="--uib-size:36px"></span><span>Please wait…</span></div>';
       bar = document.createElement('div'); bar.id = 'plmunBar';
       document.body.append(box, bar);
     };
@@ -218,7 +216,7 @@ const App = (() => {
   /** Equipment popup: photo, specs and every review. Used by the client catalog and the admin inventory.
    *  opts: { admin, win: {date,start,end}, onAdd(equipment, qty), onEdit(equipment) } */
   async function equipmentModal(id, { admin = false, win = null, onAdd, onEdit } = {}) {
-    const m = modal('Equipment details', '<div class="empty">Loading…</div>', { wide: true });
+    const m = modal('Equipment details', '<div class="loading" role="status"><span class="plm-pulsar"></span>Loading…</div>', { wide: true });
     const title = m.el.closest('.modal').querySelector('h3');
     try {
       const qs = new URLSearchParams({ id });
@@ -429,7 +427,7 @@ const App = (() => {
   /** Opens a receipt preview for one penalty row (as returned by penalties.php) with Print / Save as PDF and Download. */
   async function receipt(p) {
     const st = RC[p.penalty_status] || RC.Unpaid;
-    const m = modal(`${st.title} · ${refNo(p)}`, `<div class="empty">Preparing receipt…</div>`, { wide: true });
+    const m = modal(`${st.title} · ${refNo(p)}`, `<div class="loading" role="status"><span class="plm-pulsar"></span>Preparing receipt…</div>`, { wide: true });
     const html = receiptHTML(p, await logoData());
     m.el.innerHTML = `<iframe title="Receipt preview" style="display:block;width:100%;height:min(62vh,640px);border:1px solid #e3dcc6;border-radius:10px;background:#fff"></iframe>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="rcPrint">Print / Save as PDF</button><button class="btn ghost" id="rcDl">Download copy (.html)</button></div>
