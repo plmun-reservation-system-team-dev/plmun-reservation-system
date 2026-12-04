@@ -39,9 +39,10 @@ const App = (() => {
       : '<div class="pw"><span class="plm-pulsar" style="--uib-size:36px"></span><span>Please wait…</span></div>';
     return el;
   };
-  // shown while a page opens; right after logging in or out it is the logo screen, otherwise the small card
+  // Full-screen logo loader: ONLY right after logging in / out. Plain page-to-page navigation shows no loading screen.
   const loader = (() => {
-    const el = makeCover(brandFlag.take() ? 'brand' : 'page');
+    if (!brandFlag.take()) return { hide() {} };
+    const el = makeCover('brand');
     document.body.prepend(el);
     const hide = () => { el.classList.add('off'); setTimeout(() => el.remove(), 500); };
     setTimeout(hide, 8000);   // safety net: never trap the visitor behind the loader
@@ -389,6 +390,29 @@ const App = (() => {
     document.getElementById('burger')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
     document.body.addEventListener('click', e => { if (document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open'); });
     document.getElementById('outBtn').onclick = logout;
+
+    // ----- idle timeout: 15 minutes without activity -> log out and go to the login page -----
+    const IDLE_MS = 15 * 60 * 1000, IDLE_KEY = 'plm_last_active';
+    let idleT, idleDone = false;
+    const stamp = () => { try { localStorage.setItem(IDLE_KEY, String(Date.now())); } catch (e) {} };
+    const lastActive = () => { try { return +localStorage.getItem(IDLE_KEY) || 0; } catch (e) { return 0; } };
+    const idleOut = async () => {
+      if (idleDone) return; idleDone = true;
+      try { await cart.flush(); } catch (e) {}
+      try { await post('auth.php?action=logout', {}); } catch (e) {}
+      try { cart.signOut(); } catch (e) {}
+      location.replace(url('login', '?timeout=1'));
+    };
+    const idleCheck = () => {   // also counts activity in other open tabs (shared localStorage stamp)
+      const left = IDLE_MS - (Date.now() - Math.max(lastActive(), lastSeen));
+      if (left <= 0) idleOut(); else idleT = setTimeout(idleCheck, left + 50);
+    };
+    let lastSeen = Date.now(), lastWrite = 0;
+    const activity = () => { lastSeen = Date.now(); if (lastSeen - lastWrite > 5000) { lastWrite = lastSeen; stamp(); } };
+    stamp();
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click', 'wheel'].forEach(ev => addEventListener(ev, activity, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(idleT); idleCheck(); } });   // timers freeze in sleeping tabs: re-check on return
+    idleCheck();
     paintCart();
 
     const foot = document.getElementById('foot');
@@ -502,14 +526,6 @@ const App = (() => {
     wrap.append(b);
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
-  // opening another page: show the "Please wait..." card straight away instead of leaving the old page frozen
-  document.addEventListener('click', e => {
-    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target.closest && e.target.closest('a[href]');
-    if (!a || a.target || a.hasAttribute('download')) return;
-    let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
-    if (u.origin !== location.origin || !/(\.html?|\/)$/.test(u.pathname) || (u.pathname === location.pathname && u.search === location.search)) return;
-    App.pageWait.show();
-  });
+  // (no "Please wait..." card when switching pages; loading cards remain for login/logout, form submits and saves)
   addEventListener('pageshow', e => { if (e.persisted) App.pageWait.hide(); });   // coming back with the Back button
 })();
