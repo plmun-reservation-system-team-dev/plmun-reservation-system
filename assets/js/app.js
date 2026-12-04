@@ -2,30 +2,58 @@
 const App = (() => {
   const ROOT = document.currentScript.src.replace(/assets\/js\/app\.js.*$/, '');
 
-  // ---- loading screen: logo, title, loading text and a green ldrs "zoomies" animation ----
-  const loader = (() => {
+  // ---- loading screens ----
+  //  * changing page (opening a page, clicking a link): the small "Please wait..." card with the green pulsar
+  //  * logging in / logging out: the full screen with the logo, "PLMUN Reservation System", "Loading, please wait..." and a green loading bar
+  const BRAND_FLAG = 'plm_brand_splash';
+  const brandFlag = {   // lets the page that opens right after login / logout keep showing the logo screen
+    set() { try { sessionStorage.setItem(BRAND_FLAG, '1'); } catch (e) {} },
+    take() { try { const v = sessionStorage.getItem(BRAND_FLAG); sessionStorage.removeItem(BRAND_FLAG); return !!v; } catch (e) { return false; } },
+  };
+  (() => {
     const css = document.createElement('style');
-    css.textContent = '#plmunLoader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f8f4ea;transition:opacity .35s ease,visibility .35s}'
-      + '#plmunLoader.off{opacity:0;visibility:hidden;pointer-events:none}'
-      + '#plmunLoader img{width:96px;height:96px;object-fit:contain;margin-bottom:6px}'
-      + '#plmunLoader h2{margin:0;font:800 22px/1.2 "Bricolage Grotesque",system-ui,sans-serif;color:#1a4d2e;letter-spacing:.01em;text-align:center}'
-      + '#plmunLoader p{margin:0 0 14px;font:500 14px/1.2 system-ui,sans-serif;color:#5b6b5f;letter-spacing:.03em}'
-      + '#plmunLoader l-zoomies{display:block}';
+    css.textContent = `
+      .plm-cover{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#f8f4ea;transition:opacity .3s ease,visibility .3s}
+      .plm-cover.off{opacity:0;visibility:hidden;pointer-events:none}
+      .plm-cover.soft{background:rgba(248,244,234,.6);cursor:progress}
+      .plm-cover .pw{display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:14px 24px 14px 18px;box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 14px/1.2 system-ui,sans-serif;color:#1a4d2e}
+      .plm-cover img{width:96px;height:96px;object-fit:contain;margin-bottom:6px}
+      .plm-cover h2{margin:0;font:800 22px/1.2 "Bricolage Grotesque",system-ui,sans-serif;color:#1a4d2e;letter-spacing:.01em;text-align:center}
+      .plm-cover p{margin:0 0 14px;font:500 14px/1.2 system-ui,sans-serif;color:#5b6b5f;letter-spacing:.03em;text-align:center}
+      .plm-cover l-zoomies{display:block}
+      l-zoomies:not(:defined){display:block;width:120px;height:5px;border-radius:5px;background:linear-gradient(#1a4d2e,#1a4d2e) no-repeat -60% 0/35% 100%,rgba(26,77,46,.15);animation:plmBar 1.4s linear infinite}
+      @keyframes plmBar{to{background-position:160% 0,0 0}}`;
     document.head.append(css);
-    const el = document.createElement('div');
-    el.id = 'plmunLoader'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<img src="' + ROOT + 'assets/img/logo.png" alt="">'
-      + '<h2>PLMUN Reservation System</h2>'
-      + '<p>Loading, please wait…</p>'
-      + '<l-zoomies size="120" stroke="5" bg-opacity="0.15" speed="1.4" color="#1a4d2e"></l-zoomies>';
-    document.body.prepend(el);
-    // load the ldrs "zoomies" web component (auto-registers itself once loaded)
+    // the ldrs "zoomies" bar (auto-registers itself once loaded; a plain CSS bar shows until then)
     const lib = document.createElement('script');
     lib.type = 'module'; lib.src = 'https://cdn.jsdelivr.net/npm/ldrs@1.0.2/dist/auto/zoomies.js';
     document.head.append(lib);
+  })();
+  /** kind 'page' = small "Please wait..." card, 'brand' = logo + title + loading text + loading bar */
+  const makeCover = (kind, extra = '') => {
+    const el = document.createElement('div');
+    el.className = 'plm-cover ' + extra; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = kind === 'brand'
+      ? '<img src="' + ROOT + 'assets/img/logo.png" alt=""><h2>PLMUN Reservation System</h2><p>Loading, please wait…</p>'
+        + '<l-zoomies size="120" stroke="5" bg-opacity="0.15" speed="1.4" color="#1a4d2e"></l-zoomies>'
+      : '<div class="pw"><span class="plm-pulsar" style="--uib-size:36px"></span><span>Please wait…</span></div>';
+    return el;
+  };
+  // shown while a page opens; right after logging in or out it is the logo screen, otherwise the small card
+  const loader = (() => {
+    const el = makeCover(brandFlag.take() ? 'brand' : 'page');
+    document.body.prepend(el);
     const hide = () => { el.classList.add('off'); setTimeout(() => el.remove(), 500); };
     setTimeout(hide, 8000);   // safety net: never trap the visitor behind the loader
     return { hide };
+  })();
+  // shown the moment a link to another page is clicked, until the new page takes over
+  const pageWait = (() => {
+    let el;
+    return {
+      show() { if (!el) { el = makeCover('page', 'soft off'); document.body.append(el); } void el.offsetWidth; el.classList.remove('off'); setTimeout(() => el && el.classList.add('off'), 8000); },
+      hide() { if (el) el.classList.add('off'); },
+    };
   })();
   // page key -> folder under pages/ (the file is <folder-name>/<folder-name>.html)
   const ROUTES = {
@@ -68,7 +96,8 @@ const App = (() => {
   })());
   const isLocal = () => backend().then(b => !!b);
 
-  // ---- busy indicator: pressing a button that talks to the server shows a spinner so the app never looks frozen ----
+  // ---- busy indicator: pressing a button that talks to the server shows a "Please wait..." card so the app never looks frozen.
+  //      Logging in / out shows the logo screen instead. ----
   const wait = (() => {
     const css = document.createElement('style');
     css.textContent = '#plmunWait{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(248,244,234,.55);cursor:progress}'
@@ -77,21 +106,27 @@ const App = (() => {
       + '#plmunBar{position:fixed;top:0;left:0;height:3px;width:0;z-index:9001;background:#f4c95d;opacity:0;transition:width .6s ease,opacity .3s}'
       + '#plmunBar.on{opacity:1;width:80%}';
     document.head.append(css);
-    let box, bar, wShown = 0, rShown = 0;
+    let box, bar, brandBox, wShown = 0, rShown = 0, bShown = 0;
     const make = () => {
       if (box) return;
       box = document.createElement('div'); box.id = 'plmunWait'; box.setAttribute('role', 'status');
       box.innerHTML = '<div class="pw"><span class="plm-pulsar" style="--uib-size:36px"></span><span>Please wait…</span></div>';
       bar = document.createElement('div'); bar.id = 'plmunBar';
-      document.body.append(box, bar);
+      brandBox = makeCover('brand', 'off'); brandBox.style.zIndex = 9500;
+      document.body.append(box, bar, brandBox);
     };
-    const paint = () => { box.classList.toggle('on', wShown > 0); bar.classList.toggle('on', rShown > 0); };
+    const paint = () => { box.classList.toggle('on', wShown > 0 && !bShown); bar.classList.toggle('on', rShown > 0); brandBox.classList.toggle('off', !(bShown > 0)); };
     // a request only counts as "slow" after a short delay, so quick actions never flash the spinner
-    return write => {
+    return (write, brand) => {
       make();
       let shown = false, over = false;
-      const t = setTimeout(() => { if (over) return; shown = true; write ? wShown++ : rShown++; paint(); }, write ? 150 : 500);
-      return () => { over = true; clearTimeout(t); if (shown) { write ? wShown-- : rShown--; paint(); } };
+      const bump = d => { if (brand) bShown += d; else if (write) wShown += d; else rShown += d; paint(); };
+      const t = setTimeout(() => { if (over) return; shown = true; bump(1); }, write ? 150 : 500);
+      return keep => {
+        over = true; clearTimeout(t);
+        if (keep && brand) { if (!shown) bump(1); setTimeout(() => bump(-1), 10000); return; }   // stay up until the next page opens
+        if (shown) bump(-1);
+      };
     };
   })();
 
@@ -112,8 +147,11 @@ const App = (() => {
     return j;
   }
   const api = async (path, o = {}) => {
-    const done = wait(!!(o.body || o.form) || (o.method && o.method !== 'GET'));
-    try { return await apiCall(path, o); } finally { done(); }
+    const brand = /auth\.php\?action=(login|logout)(&|$)/.test(path);   // these two show the logo screen
+    const done = wait(!!(o.body || o.form) || (o.method && o.method !== 'GET'), brand);
+    let ok = false;
+    try { const r = await apiCall(path, o); ok = true; return r; }
+    finally { done(ok && brand); if (ok && brand) brandFlag.set(); }
   };
   const post = (path, body) => api(path, { method: 'POST', body });
 
@@ -441,7 +479,7 @@ const App = (() => {
   }
   // hides the loading screen once the page frame is ready (a redirect keeps it up until the next page opens)
   const init = async opts => { try { return await initPage(opts); } finally { loader.hide(); } };
-  return { ROOT, IC, MODULES, url, asset, api, post, esc, money, date, time, datetime, badge, stars, today, icon, iconSrc, picture, thumb, cart, toast, modal, equipmentModal, busy, init, dt, receipt };
+  return { ROOT, IC, MODULES, url, asset, api, post, esc, money, date, time, datetime, badge, stars, today, icon, iconSrc, picture, thumb, cart, toast, modal, equipmentModal, busy, init, dt, receipt, pageWait };
 })();
 
 /* Show/hide eye on every password box (login, sign-up ...). Runs once the page's inputs exist. */
@@ -464,4 +502,14 @@ const App = (() => {
     wrap.append(b);
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  // opening another page: show the "Please wait..." card straight away instead of leaving the old page frozen
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || a.target || a.hasAttribute('download')) return;
+    let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
+    if (u.origin !== location.origin || !/(\.html?|\/)$/.test(u.pathname) || (u.pathname === location.pathname && u.search === location.search)) return;
+    App.pageWait.show();
+  });
+  addEventListener('pageshow', e => { if (e.persisted) App.pageWait.hide(); });   // coming back with the Back button
 })();
