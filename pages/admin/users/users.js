@@ -33,7 +33,7 @@
         <dt>Email</dt><dd>${E(u.email)}</dd><dt>ID number</dt><dd>${E(u.id_number || '—')}</dd><dt>Role</dt><dd>${E(u.user_type)}</dd>
         <dt>Department</dt><dd>${E(u.department || '—')}</dd>${u.course ? `<dt>Course</dt><dd>${E(u.course)} ${E(u.year_level || '')}</dd>` : ''}
         <dt>Contact</dt><dd>${E(u.contact_number || '—')}</dd><dt>Status</dt><dd>${App.badge(u.account_status)}</dd></dl>
-      <div class="ph" id="rvPh"><span class="muted">Loading ID photo…</span></div></div>
+      <div class="ph" id="rvPh"><span class="loading" role="status" style="padding:10px 0"><span class="plm-pulsar" style="--uib-size:30px"></span>Loading ID photo…</span></div></div>
       ${pending ? `<div class="field" style="margin-top:14px"><label class="f" for="rvWhy">Note for the person (optional, added to the rejection email)</label><textarea id="rvWhy" maxlength="300" placeholder="e.g. The ID number does not match the photo."></textarea></div>
       <p class="muted small" style="margin:6px 0 0">The person is emailed either way. Their email address was already verified with a code.</p>
       <div class="rv-actions"><button class="btn danger" id="rvNo">Reject</button><button class="btn" id="rvYes">Approve</button></div>` : ''}`, { wide: true });
