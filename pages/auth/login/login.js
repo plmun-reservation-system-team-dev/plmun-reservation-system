@@ -6,7 +6,8 @@ document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
   $('#email').placeholder = role === 'admin' ? 'admin@plmun.edu.ph' : 'you@plmun.edu.ph';
 });
-if (new URLSearchParams(location.search).has('reset')) $('#msg').innerHTML = '<div class="ok">Password updated! Log in with your new password.</div>';
+if (new URLSearchParams(location.search).has('timeout')) $('#msg').innerHTML = '<div class="err">You were logged out after 15 minutes of inactivity. Please log in again.</div>';
+else if (new URLSearchParams(location.search).has('reset')) $('#msg').innerHTML = '<div class="ok">Password updated! Log in with your new password.</div>';
 else if (new URLSearchParams(location.search).has('registered')) $('#msg').innerHTML = '<div class="ok">Email verified! Your account request was sent to the Property Office. We will email you once it is approved, then you can log in.</div>';
 $('#f').onsubmit = async e => {
   e.preventDefault();
