@@ -65,26 +65,6 @@ body.nav-open .mbar{background:transparent;border-bottom-color:transparent;point
 body.nav-open .mbar .brand{visibility:hidden}
 body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-color:rgba(255,255,255,.45)}
 .mbar .brand img{width:36px;height:36px}
-/* admin mobile page row (injected under the page title): same look as the client link row */
-.mnav{display:none}
-.mnav .nl{flex:none;display:flex;align-items:center;color:#e2efe7;text-decoration:none;padding:9px 15px;border-radius:10px;font-weight:600;font-size:.95rem;white-space:nowrap;transition:background .15s}
-.mnav .nl svg{display:none}
-.mnav .nl:hover{background:rgba(255,255,255,.1);color:#fff}
-.mnav .nl.on{background:#fff;color:var(--green-900);font-weight:800}
-
-/* desktop admin: the panel opens UNDER the top bar and pushes the page (nothing is covered; content stretches to the remaining width) */
-@media(min-width:981px){
-  body.app-admin .side{top:65px;height:calc(100vh - 65px);height:calc(100dvh - 65px);padding-top:18px;z-index:45}
-  body.app-admin .side .brand{display:none}
-  body.app-admin.nav-open .side{box-shadow:none}
-  body.app-admin.nav-open{overflow:auto}
-  body.app-admin .main{padding-left:0;transition:padding-left .22s}
-  body.app-admin .mbar{margin-left:0;transition:margin-left .22s}
-  body.app-admin.nav-open .main{padding-left:280px}
-  body.app-admin.nav-open .mbar{margin-left:-280px;background:var(--green-900);border-bottom-color:var(--gold);pointer-events:auto}
-  body.app-admin.nav-open .mbar .brand{visibility:visible}
-  body.app-admin.nav-open .burger{background:transparent;border-color:rgba(255,255,255,.25)}
-}
 
 /* ================= small screens ================= */
 @media(max-width:1080px){
@@ -94,13 +74,6 @@ body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-col
 }
 @media(max-width:980px){
   .page{padding:20px 16px 44px}
-  /* admin phones/tablets: no hamburger and no drawer; pages are reached through the scrolling row flush under the page title */
-  .app-admin .burger,.app-admin .side{display:none}
-  .app-admin .page-head{margin-bottom:0}
-  /* same look as the client row: green bar with gold underline, links padded 9px 15px, white active tab */
-  .mnav{display:flex;align-items:center;overflow-x:auto;white-space:nowrap;gap:4px;margin:0 -16px 22px;padding:10px 14px 12px;background:var(--green-900);border-bottom:3px solid var(--gold);-webkit-overflow-scrolling:touch}
-  .mnav .nl .pip{background:var(--gold);color:var(--gold-ink)}
-  .mnav .nl.on .pip{background:var(--green-900);color:#fff}
 }
 @media(max-width:640px){
   .topnav .brand span{display:none}
@@ -114,7 +87,7 @@ body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-col
   .topnav .acct{flex:none;margin-left:0;padding-left:0;border-left:0;gap:0}
   .topnav .out{padding:6px 11px;font-size:.8rem}
 }
-@media(max-width:340px){
+@media(max-width:340px){   /* very small phones: let the title wrap to two lines rather than get tiny */
   .topnav .brand b{white-space:normal;font-size:.68rem}
 }
-@media print{.side,.topnav,.mbar,.mnav,.btn,.foot{display:none!important}}
+@media print{.side,.topnav,.mbar,.btn,.foot{display:none!important}}
