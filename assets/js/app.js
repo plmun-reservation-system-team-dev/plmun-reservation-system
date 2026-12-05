@@ -326,7 +326,7 @@ const App = (() => {
   // admin pages: flat sidebar
   const ADMIN_NAV = [
     ['admin-dashboard', 'Dashboard', IC.bars], ['admin-reservations', 'Reservations', IC.cal], ['admin-borrowing', 'Borrowing & Dispatch', IC.truck],
-    ['admin-returns', 'Returns & Inspection', IC.clip], ['admin-penalties', 'Penalties', IC.pen], ['admin-inventory', 'Inventory', IC.cat], ['admin-users', 'Users', IC.users],
+    ['admin-returns', 'Returns & Inspections', IC.clip], ['admin-penalties', 'Penalties', IC.pen], ['admin-inventory', 'Inventory', IC.cat], ['admin-users', 'Users', IC.users],
   ];
   const MODULES = [
     { n: 1, title: 'Client Booking & Interactive Catalog', desc: 'Browse the catalog, check live availability and submit a request.' },
@@ -369,13 +369,16 @@ const App = (() => {
         <div class="me"><b>${esc(user.name)}</b>${esc(user.email)}</div><button class="out" id="outBtn">Log out</button>`;
       const mbar = document.createElement('header');
       mbar.className = 'mbar';
-      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Property Office</b></div></a>`;
+      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Property Office</b></div></a>
+        <div class="macct"><button class="out" id="outBtn2">Log out</button></div>
+        <nav class="mnav" aria-label="Pages">${ADMIN_NAV.map(link).join('')}</nav>`;
       const main = document.createElement('div');
       main.className = 'main';
       main.append(mbar);
       [...document.body.children].forEach(el => { if (el !== nav && el.tagName !== 'SCRIPT') main.append(el); });
       nav.replaceWith(side);
       side.after(main);
+      mbar.querySelector('.mnav .nl.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });   // phones: bring the current tab into view
     } else {
       // ----- client: top navigation bar -----
       document.body.classList.add('app', 'app-user');
@@ -387,10 +390,18 @@ const App = (() => {
         <div class="acct"><div class="who">${esc(user.first_name || user.name)}<small>${esc(user.type)}</small></div><button class="out" id="outBtn">Log out</button></div></div>`;
       nav.replaceWith(top);
     }
+    if (isAdmin) {
+      const desk = matchMedia('(min-width:981px)');
+      document.body.classList.toggle('nav-open', desk.matches);   // sidebar open on desktop at load; phones use the scrolling row instead
+      desk.addEventListener?.('change', e => document.body.classList.toggle('nav-open', e.matches));
+    }
     document.getElementById('burger')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
-    document.body.addEventListener('click', e => { if (document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open'); });
+    document.body.addEventListener('click', e => {   // click outside closes the drawer (on desktop admin the panel pushes the page, so it stays)
+      const pushMode = isAdmin && !matchMedia('(max-width:980px)').matches;
+      if (!pushMode && document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open');
+    });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('nav-open'); });
-    document.getElementById('outBtn').onclick = logout;
+    document.querySelectorAll('#outBtn,#outBtn2').forEach(b => { b.onclick = logout; });
 
     // ----- idle timeout: 15 minutes without activity -> log out and go to the login page -----
     const IDLE_MS = 15 * 60 * 1000, IDLE_KEY = 'plm_last_active';
