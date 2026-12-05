@@ -73,6 +73,7 @@ body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-col
 .mnav .nl:hover{background:rgba(255,255,255,.1);color:#fff}
 .mnav .nl.on{background:#fff;color:var(--green-900);font-weight:800}
 .mbar .brand img{width:36px;height:36px}
+.mbar .brand .tag{display:table;margin:3px 0 0;padding:1px 8px;color:var(--gold-ink);font-size:.62rem;line-height:1.35}   /* ADMIN badge right under the site name */
 
 /* desktop admin: the panel opens UNDER the top bar and pushes the page (nothing is covered; content stretches to the remaining width) */
 @media(min-width:981px){
