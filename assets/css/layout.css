@@ -86,23 +86,19 @@ body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-col
   body.app-admin.nav-open .burger{background:transparent;border-color:rgba(255,255,255,.25)}
 }
 
-/* client: hamburger + drawer (same look as the admin one) */
-.topnav .burger{display:grid;flex:none}
-body.app-user .topnav{z-index:70}
-body.nav-open.app-user .topnav{background:transparent;border-bottom-color:transparent;pointer-events:none}
-body.nav-open.app-user .topnav .brand,body.nav-open.app-user .topnav .links,body.nav-open.app-user .topnav .acct{visibility:hidden}
-
 /* ================= small screens ================= */
 @media(max-width:1080px){
-  .topnav-in{gap:10px 14px;padding:10px 20px}
-  .topnav .links{display:none}   /* the links live in the hamburger menu on tablets and phones */
+  .topnav-in{flex-wrap:wrap;gap:10px 14px;padding:10px 20px}
+  .topnav .links{order:3;flex:1 0 100%;margin:0;overflow-x:auto;padding-bottom:2px}
   .topnav .acct{margin-left:auto}
 }
 @media(max-width:980px){
   .page{padding:20px 16px 44px}
-  /* admin phones/tablets: scrolling page row directly below the page title (like the client links) */
-  .mnav{display:flex;overflow-x:auto;white-space:nowrap;gap:4px;margin:0 0 22px;padding:6px;background:var(--green-900);border-bottom:3px solid var(--gold);border-radius:14px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .mnav::-webkit-scrollbar{display:none}
+  /* admin phones/tablets: no hamburger and no drawer; pages are reached through the scrolling row flush under the page title */
+  .app-admin .burger,.app-admin .side{display:none}
+  .app-admin .page-head{margin-bottom:0}
+  /* same look as the client row: green bar with gold underline, links padded 9px 15px, white active tab */
+  .mnav{display:flex;align-items:center;overflow-x:auto;white-space:nowrap;gap:4px;margin:0 -16px 22px;padding:10px 14px 12px;background:var(--green-900);border-bottom:3px solid var(--gold);-webkit-overflow-scrolling:touch}
   .mnav .nl .pip{background:var(--gold);color:var(--gold-ink)}
   .mnav .nl.on .pip{background:var(--green-900);color:#fff}
 }
@@ -110,13 +106,15 @@ body.nav-open.app-user .topnav .brand,body.nav-open.app-user .topnav .links,body
   .topnav .brand span{display:none}
   .topnav .who{display:none}
   .topnav-in{padding:10px 14px;gap:10px 10px}
-  /* one row: hamburger, logo + title on the left, Log out on the right (the title wraps onto two lines to make room for the hamburger) */
-  .topnav .burger{width:40px;height:40px}
+  /* one row: logo + title on the left, Log out on the right; the links stay on their own scrolling row below */
   .topnav .brand{flex:1 1 0;min-width:0;gap:9px}
-  .topnav .brand img{width:36px;height:36px}
+  .topnav .brand img{width:38px;height:38px}
   .topnav .brand div{min-width:0}
-  .topnav .brand b{font-size:clamp(.66rem,3.2vw,.84rem);line-height:1.2}
+  .topnav .brand b{font-size:clamp(.62rem,calc((100vw - 170px)/19.8),.86rem);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .topnav .acct{flex:none;margin-left:0;padding-left:0;border-left:0;gap:0}
   .topnav .out{padding:6px 11px;font-size:.8rem}
+}
+@media(max-width:340px){
+  .topnav .brand b{white-space:normal;font-size:.68rem}
 }
 @media print{.side,.topnav,.mbar,.mnav,.btn,.foot{display:none!important}}
