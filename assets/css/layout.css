@@ -65,29 +65,56 @@ body.nav-open .mbar{background:transparent;border-bottom-color:transparent;point
 body.nav-open .mbar .brand{visibility:hidden}
 body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-color:rgba(255,255,255,.45)}
 .mbar .brand img{width:36px;height:36px}
+.mbar{flex-wrap:wrap}
+.mnav{display:none}
+.mnav .nl{display:flex;align-items:center;color:#e2efe7;text-decoration:none;padding:9px 15px;border-radius:10px;font-weight:600;font-size:.95rem;white-space:nowrap;transition:background .15s}
+.mnav .nl svg{display:none}
+.mnav .nl:hover{background:rgba(255,255,255,.1);color:#fff}
+.mnav .nl.on{background:#fff;color:var(--green-900);font-weight:800}
+
+/* desktop admin: the panel opens UNDER the top bar and pushes the page (nothing is covered; content stretches to the remaining width) */
+@media(min-width:981px){
+  body.app-admin .side{top:65px;height:calc(100vh - 65px);height:calc(100dvh - 65px);padding-top:18px;z-index:45}
+  body.app-admin .side .brand{display:none}
+  body.app-admin.nav-open .side{box-shadow:none}
+  body.app-admin.nav-open{overflow:auto}
+  body.app-admin .main{padding-left:0;transition:padding-left .22s}
+  body.app-admin .mbar{margin-left:0;transition:margin-left .22s}
+  body.app-admin.nav-open .main{padding-left:280px}
+  body.app-admin.nav-open .mbar{margin-left:-280px;background:var(--green-900);border-bottom-color:var(--gold);pointer-events:auto}
+  body.app-admin.nav-open .mbar .brand{visibility:visible}
+  body.app-admin.nav-open .burger{background:transparent;border-color:rgba(255,255,255,.25)}
+}
+
+/* client: hamburger + drawer (same look as the admin one) */
+.topnav .burger{display:grid;flex:none}
+body.app-user .topnav{z-index:70}
+body.nav-open.app-user .topnav{background:transparent;border-bottom-color:transparent;pointer-events:none}
+body.nav-open.app-user .topnav .brand,body.nav-open.app-user .topnav .links,body.nav-open.app-user .topnav .acct{visibility:hidden}
 
 /* ================= small screens ================= */
 @media(max-width:1080px){
-  .topnav-in{flex-wrap:wrap;gap:10px 14px;padding:10px 20px}
-  .topnav .links{order:3;flex:1 0 100%;margin:0;overflow-x:auto;padding-bottom:2px}
+  .topnav-in{gap:10px 14px;padding:10px 20px}
+  .topnav .links{display:none}   /* the links live in the hamburger menu on tablets and phones */
   .topnav .acct{margin-left:auto}
 }
 @media(max-width:980px){
   .page{padding:20px 16px 44px}
+  /* admin phones/tablets: page titles in one scrolling row under the top bar (like the client links) */
+  .mbar .mnav{display:flex;order:3;flex:1 0 100%;gap:4px;overflow-x:auto;padding-bottom:2px}
+  body.nav-open .mnav{visibility:hidden}
 }
 @media(max-width:640px){
   .topnav .brand span{display:none}
   .topnav .who{display:none}
   .topnav-in{padding:10px 14px;gap:10px 10px}
-  /* one row: logo + title on the left, Log out on the right; the links stay on their own scrolling row below */
+  /* one row: hamburger, logo + title on the left, Log out on the right (the title wraps onto two lines to make room for the hamburger) */
+  .topnav .burger{width:40px;height:40px}
   .topnav .brand{flex:1 1 0;min-width:0;gap:9px}
-  .topnav .brand img{width:38px;height:38px}
+  .topnav .brand img{width:36px;height:36px}
   .topnav .brand div{min-width:0}
-  .topnav .brand b{font-size:clamp(.62rem,calc((100vw - 170px)/19.8),.86rem);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topnav .brand b{font-size:clamp(.66rem,3.2vw,.84rem);line-height:1.2}
   .topnav .acct{flex:none;margin-left:0;padding-left:0;border-left:0;gap:0}
   .topnav .out{padding:6px 11px;font-size:.8rem}
-}
-@media(max-width:340px){   /* very small phones: let the title wrap to two lines rather than get tiny */
-  .topnav .brand b{white-space:normal;font-size:.68rem}
 }
 @media print{.side,.topnav,.mbar,.btn,.foot{display:none!important}}
