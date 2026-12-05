@@ -369,7 +369,7 @@ const App = (() => {
         <div class="me"><b>${esc(user.name)}</b>${esc(user.email)}</div><button class="out" id="outBtn">Log out</button>`;
       const mbar = document.createElement('header');
       mbar.className = 'mbar';
-      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Property Office</b></div></a>
+      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Property Office<span class="tag">ADMIN</span></b></div></a>
         <div class="macct"><button class="out" id="outBtn2">Log out</button></div>
         <nav class="mnav" aria-label="Pages">${ADMIN_NAV.map(link).join('')}</nav>`;
       const main = document.createElement('div');
