@@ -39,12 +39,26 @@ const App = (() => {
       : '<div class="pw"><span class="plm-pulsar" style="--uib-size:36px"></span><span>Please wait…</span></div>';
     return el;
   };
-  // Full-screen logo loader: ONLY right after logging in / out. Plain page-to-page navigation shows no loading screen.
+  // Full-screen logo loader (logo + site name, then the loading bar). It shows:
+  //  * whenever the site is opened (the first page of a visit),
+  //  * on index.html (the start / login page) every time it loads,
+  //  * right after logging in / out.
+  // Plain page-to-page navigation shows no loading screen.
   const loader = (() => {
-    if (!brandFlag.take()) return { hide() {} };
+    const afterAuth = brandFlag.take();
+    let opened = false;
+    try { opened = !!sessionStorage.getItem('plm_opened'); sessionStorage.setItem('plm_opened', '1'); } catch (e) {}
+    const path = location.pathname;
+    const atStart = !/\/pages\//.test(path) && /(^|\/)(index\.html?)?$/.test(path);
+    if (!(afterAuth || atStart || !opened)) return { hide() {} };
     const el = makeCover('brand');
     document.body.prepend(el);
-    const hide = () => { el.classList.add('off'); setTimeout(() => el.remove(), 500); };
+    const t0 = Date.now(), MIN = 1600;   // stay long enough for the logo and the loading bar to be seen
+    let gone = false;
+    const hide = () => {
+      if (gone) return; gone = true;
+      setTimeout(() => { el.classList.add('off'); setTimeout(() => el.remove(), 500); }, Math.max(0, MIN - (Date.now() - t0)));
+    };
     setTimeout(hide, 8000);   // safety net: never trap the visitor behind the loader
     return { hide };
   })();
