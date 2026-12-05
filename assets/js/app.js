@@ -299,10 +299,6 @@ const App = (() => {
 
   const I = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
   const IC = {
-    calplus: I('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M12 12v6M9 15h6"/>'),
-    list: I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h6M9 19h3"/>'),
-    alert: I('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/>'),
-    home: I('<path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v10h4.5v-6h4v6h4.5V10"/>'),
     dash: I('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
     cat: I('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
     res: I('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 15l2 2 4-4"/>'),
@@ -326,7 +322,7 @@ const App = (() => {
     clip: I('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 14l2 2 4-4"/>'),
   };
   // client pages: links in the top bar
-  const USER_NAV = [['home', 'Home', IC.home], ['catalog', 'Catalog', IC.cat], ['reserve', 'Reserve', IC.calplus], ['my-reservations', 'My Reservations', IC.list], ['my-penalties', 'Penalties', IC.alert], ['reviews', 'Reviews', IC.star]];
+  const USER_NAV = [['home', 'Home', IC.dash], ['catalog', 'Catalog', IC.cat], ['reserve', 'Reserve', IC.res], ['my-reservations', 'My Reservations', IC.mine], ['my-penalties', 'Penalties', IC.pen], ['reviews', 'Reviews', IC.star]];
   // admin pages: flat sidebar
   const ADMIN_NAV = [
     ['admin-dashboard', 'Dashboard', IC.bars], ['admin-reservations', 'Reservations', IC.cal], ['admin-borrowing', 'Borrowing & Dispatch', IC.truck],
@@ -393,18 +389,10 @@ const App = (() => {
       const top = menu = document.createElement('header');
       top.className = 'topnav';
       top.innerHTML = `<div class="topnav-in">
-        <button class="burger" id="burger" aria-label="Open menu">☰</button>
         <a class="brand" href="${url('home')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>Pamantasan ng Lungsod ng Muntinlupa</b><span>Reservation &amp; Borrowing</span></div></a>
         <nav class="links" aria-label="Main navigation">${USER_NAV.map(link).join('')}</nav>
         <div class="acct"><div class="who">${esc(user.first_name || user.name)}<small>${esc(user.type)}</small></div><button class="out" id="outBtn">Log out</button></div></div>`;
       nav.replaceWith(top);
-      const side = menu = document.createElement('aside');
-      side.className = 'side';
-      side.setAttribute('aria-label', 'Menu');
-      side.innerHTML = `<a class="brand" href="${url('home')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>Pamantasan ng Lungsod ng Muntinlupa</b><span>Reservation &amp; Borrowing</span></div></a>
-        ${USER_NAV.map(n => link(n, true)).join('')}<div class="sp"></div>
-        <div class="me"><b>${esc(user.name || user.first_name)}</b>${esc(user.email || '')}</div><button class="out" id="outBtn2">Log out</button>`;
-      top.after(side);
     }
     if (isAdmin) {
       const desk = matchMedia('(min-width:981px)');
