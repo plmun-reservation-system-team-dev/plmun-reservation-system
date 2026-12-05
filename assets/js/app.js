@@ -236,7 +236,7 @@ const App = (() => {
       signOut() { if (owner) ss.del(SYNCED(owner)); owner = null; },   // the items stay saved for the next login
     };
   })();
-  const paintCart = () => { const n = cart.count(); document.querySelectorAll('#cartPip,.cartdup').forEach(el => { el.textContent = n; el.hidden = !n; }); };
+  const paintCart = () => { const el = document.getElementById('cartPip'); if (el) { const n = cart.count(); el.textContent = n; el.hidden = !n; } };
 
   // ---- ui bits ----
   let tt;
@@ -299,7 +299,6 @@ const App = (() => {
 
   const I = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
   const IC = {
-    home: I('<path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v10h4.5v-6h4v6h4.5V10"/>'),
     dash: I('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
     cat: I('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
     res: I('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 15l2 2 4-4"/>'),
@@ -323,7 +322,7 @@ const App = (() => {
     clip: I('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 14l2 2 4-4"/>'),
   };
   // client pages: links in the top bar
-  const USER_NAV = [['home', 'Home', IC.home], ['catalog', 'Catalog', IC.cat], ['reserve', 'Reserve', IC.res], ['my-reservations', 'My Reservations', IC.mine], ['my-penalties', 'Penalties', IC.pen], ['reviews', 'Reviews', IC.star]];
+  const USER_NAV = [['home', 'Home', IC.dash], ['catalog', 'Catalog', IC.cat], ['reserve', 'Reserve', IC.res], ['my-reservations', 'My Reservations', IC.mine], ['my-penalties', 'Penalties', IC.pen], ['reviews', 'Reviews', IC.star]];
   // admin pages: flat sidebar
   const ADMIN_NAV = [
     ['admin-dashboard', 'Dashboard', IC.bars], ['admin-reservations', 'Reservations', IC.cal], ['admin-borrowing', 'Borrowing & Dispatch', IC.truck],
@@ -355,7 +354,7 @@ const App = (() => {
     if (user.role === 'user') await cart.attach(user.id);   // load this person's saved request items
     const logout = async () => { try { await cart.flush(); } catch (e) {} await post('auth.php?action=logout', {}); cart.signOut(); go('login'); };
     const isAdmin = user.role === 'admin';
-    const link = ([p, l, ic], dup) => `<a class="nl ${p === active ? 'on' : ''}" href="${url(p)}">${ic}<span>${l}</span>${p === 'reserve' ? `<span class="pip${dup ? ' cartdup' : ''}"${dup ? '' : ' id="cartPip"'} hidden>0</span>` : ''}${p === 'my-penalties' && user.unpaid > 0 ? '<span class="pip red">!</span>' : ''}</a>`;
+    const link = ([p, l, ic]) => `<a class="nl ${p === active ? 'on' : ''}" href="${url(p)}">${ic}<span>${l}</span>${p === 'reserve' ? '<span class="pip" id="cartPip" hidden>0</span>' : ''}${p === 'my-penalties' && user.unpaid > 0 ? '<span class="pip red">!</span>' : ''}</a>`;
     const nav = document.getElementById('nav');
     let menu; // the element that opens/closes on small screens
 
@@ -370,8 +369,7 @@ const App = (() => {
         <div class="me"><b>${esc(user.name)}</b>${esc(user.email)}</div><button class="out" id="outBtn">Log out</button>`;
       const mbar = document.createElement('header');
       mbar.className = 'mbar';
-      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Property Office</b></div></a>
-        <nav class="mnav" aria-label="Pages">${ADMIN_NAV.map(n => link(n, true)).join('')}</nav>`;
+      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Property Office</b></div></a>`;
       const main = document.createElement('div');
       main.className = 'main';
       main.append(mbar);
@@ -384,26 +382,15 @@ const App = (() => {
       const top = menu = document.createElement('header');
       top.className = 'topnav';
       top.innerHTML = `<div class="topnav-in">
-        <button class="burger" id="burger" aria-label="Open menu">☰</button>
         <a class="brand" href="${url('home')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>Pamantasan ng Lungsod ng Muntinlupa</b><span>Reservation &amp; Borrowing</span></div></a>
         <nav class="links" aria-label="Main navigation">${USER_NAV.map(link).join('')}</nav>
         <div class="acct"><div class="who">${esc(user.first_name || user.name)}<small>${esc(user.type)}</small></div><button class="out" id="outBtn">Log out</button></div></div>`;
       nav.replaceWith(top);
-      const side = menu = document.createElement('aside');
-      side.className = 'side';
-      side.setAttribute('aria-label', 'Menu');
-      side.innerHTML = `<a class="brand" href="${url('home')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>Pamantasan ng Lungsod ng Muntinlupa</b><span>Reservation &amp; Borrowing</span></div></a>
-        ${USER_NAV.map(n => link(n, true)).join('')}<div class="sp"></div>
-        <div class="me"><b>${esc(user.name || user.first_name)}</b>${esc(user.email || '')}</div><button class="out" id="outBtn2">Log out</button>`;
-      top.after(side);
     }
     document.getElementById('burger')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
-    document.body.addEventListener('click', e => {   // click outside the drawer closes it (on desktop admin the panel stays open: it pushes the page instead of covering it)
-      const pushMode = isAdmin && !matchMedia('(max-width:980px)').matches;
-      if (!pushMode && document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open');
-    });
+    document.body.addEventListener('click', e => { if (document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open'); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('nav-open'); });
-    document.querySelectorAll('#outBtn,#outBtn2').forEach(b => { b.onclick = logout; });
+    document.getElementById('outBtn').onclick = logout;
 
     // ----- idle timeout: 15 minutes without activity -> log out and go to the login page -----
     const IDLE_MS = 15 * 60 * 1000, IDLE_KEY = 'plm_last_active';
