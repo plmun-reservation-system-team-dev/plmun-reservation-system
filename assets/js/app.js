@@ -236,7 +236,7 @@ const App = (() => {
       signOut() { if (owner) ss.del(SYNCED(owner)); owner = null; },   // the items stay saved for the next login
     };
   })();
-  const paintCart = () => { const n = cart.count(); document.querySelectorAll('#cartPip,.cartdup').forEach(el => { el.textContent = n; el.hidden = !n; }); };
+  const paintCart = () => { const el = document.getElementById('cartPip'); if (el) { const n = cart.count(); el.textContent = n; el.hidden = !n; } };
 
   // ---- ui bits ----
   let tt;
@@ -326,7 +326,7 @@ const App = (() => {
   // admin pages: flat sidebar
   const ADMIN_NAV = [
     ['admin-dashboard', 'Dashboard', IC.bars], ['admin-reservations', 'Reservations', IC.cal], ['admin-borrowing', 'Borrowing & Dispatch', IC.truck],
-    ['admin-returns', 'Returns & Inspections', IC.clip], ['admin-penalties', 'Penalties', IC.pen], ['admin-inventory', 'Inventory', IC.cat], ['admin-users', 'Users', IC.users],
+    ['admin-returns', 'Returns & Inspection', IC.clip], ['admin-penalties', 'Penalties', IC.pen], ['admin-inventory', 'Inventory', IC.cat], ['admin-users', 'Users', IC.users],
   ];
   const MODULES = [
     { n: 1, title: 'Client Booking & Interactive Catalog', desc: 'Browse the catalog, check live availability and submit a request.' },
@@ -354,7 +354,7 @@ const App = (() => {
     if (user.role === 'user') await cart.attach(user.id);   // load this person's saved request items
     const logout = async () => { try { await cart.flush(); } catch (e) {} await post('auth.php?action=logout', {}); cart.signOut(); go('login'); };
     const isAdmin = user.role === 'admin';
-    const link = ([p, l, ic], dup) => `<a class="nl ${p === active ? 'on' : ''}" href="${url(p)}">${ic}<span>${l}</span>${p === 'reserve' ? `<span class="pip${dup ? ' cartdup' : ''}"${dup ? '' : ' id="cartPip"'} hidden>0</span>` : ''}${p === 'my-penalties' && user.unpaid > 0 ? '<span class="pip red">!</span>' : ''}</a>`;
+    const link = ([p, l, ic]) => `<a class="nl ${p === active ? 'on' : ''}" href="${url(p)}">${ic}<span>${l}</span>${p === 'reserve' ? '<span class="pip" id="cartPip" hidden>0</span>' : ''}${p === 'my-penalties' && user.unpaid > 0 ? '<span class="pip red">!</span>' : ''}</a>`;
     const nav = document.getElementById('nav');
     let menu; // the element that opens/closes on small screens
 
@@ -376,13 +376,6 @@ const App = (() => {
       [...document.body.children].forEach(el => { if (el !== nav && el.tagName !== 'SCRIPT') main.append(el); });
       nav.replaceWith(side);
       side.after(main);
-      // mobile: horizontally scrollable page row directly below the page title (shown by CSS on small screens only)
-      const mnav = document.createElement('nav');
-      mnav.className = 'mnav'; mnav.setAttribute('aria-label', 'Pages');
-      mnav.innerHTML = ADMIN_NAV.map(n => link(n, true)).join('');
-      const head = main.querySelector('.page-head');
-      if (head) head.after(mnav); else (main.querySelector('.page') || main).prepend(mnav);
-      mnav.querySelector('.nl.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     } else {
       // ----- client: top navigation bar -----
       document.body.classList.add('app', 'app-user');
@@ -394,18 +387,10 @@ const App = (() => {
         <div class="acct"><div class="who">${esc(user.first_name || user.name)}<small>${esc(user.type)}</small></div><button class="out" id="outBtn">Log out</button></div></div>`;
       nav.replaceWith(top);
     }
-    if (isAdmin) {
-      const desk = matchMedia('(min-width:981px)');
-      document.body.classList.toggle('nav-open', desk.matches);   // open on desktop at load, closed on mobile
-      desk.addEventListener?.('change', e => document.body.classList.toggle('nav-open', e.matches));
-    }
     document.getElementById('burger')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
-    document.body.addEventListener('click', e => {   // click outside the drawer closes it (on desktop admin the panel stays open: it pushes the page instead of covering it)
-      const pushMode = isAdmin && !matchMedia('(max-width:980px)').matches;
-      if (!pushMode && document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open');
-    });
+    document.body.addEventListener('click', e => { if (document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open'); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('nav-open'); });
-    document.querySelectorAll('#outBtn,#outBtn2').forEach(b => { b.onclick = logout; });
+    document.getElementById('outBtn').onclick = logout;
 
     // ----- idle timeout: 15 minutes without activity -> log out and go to the login page -----
     const IDLE_MS = 15 * 60 * 1000, IDLE_KEY = 'plm_last_active';
