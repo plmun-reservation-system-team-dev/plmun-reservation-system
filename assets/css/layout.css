@@ -64,7 +64,29 @@ body.nav-open{overflow:hidden}
 body.nav-open .mbar{background:transparent;border-bottom-color:transparent;pointer-events:none}
 body.nav-open .mbar .brand{visibility:hidden}
 body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-color:rgba(255,255,255,.45)}
+/* admin top bar: the scrolling page row + Log out are for phones only (same look as the client bar) */
+.mbar{flex-wrap:wrap}
+.mbar .macct{display:none}
+.mnav{display:none}
+.mnav .nl{display:flex;align-items:center;flex:none;color:#e2efe7;text-decoration:none;padding:9px 15px;border-radius:10px;font-weight:600;font-size:.95rem;white-space:nowrap;transition:background .15s}
+.mnav .nl svg{display:none}
+.mnav .nl:hover{background:rgba(255,255,255,.1);color:#fff}
+.mnav .nl.on{background:#fff;color:var(--green-900);font-weight:800}
 .mbar .brand img{width:36px;height:36px}
+
+/* desktop admin: the panel opens UNDER the top bar and pushes the page (nothing is covered; content stretches to the remaining width) */
+@media(min-width:981px){
+  body.app-admin .side{top:65px;height:calc(100vh - 65px);height:calc(100dvh - 65px);padding-top:18px;z-index:45}
+  body.app-admin .side .brand{display:none}
+  body.app-admin.nav-open .side{box-shadow:none}
+  body.app-admin.nav-open{overflow:auto}
+  body.app-admin .main{padding-left:0;transition:padding-left .22s}
+  body.app-admin .mbar{margin-left:0;transition:margin-left .22s}
+  body.app-admin.nav-open .main{padding-left:280px}
+  body.app-admin.nav-open .mbar{margin-left:-280px;background:var(--green-900);border-bottom-color:var(--gold);pointer-events:auto}
+  body.app-admin.nav-open .mbar .brand{visibility:visible}
+  body.app-admin.nav-open .burger{background:transparent;border-color:rgba(255,255,255,.25)}
+}
 
 /* ================= small screens ================= */
 @media(max-width:1080px){
@@ -74,6 +96,16 @@ body.nav-open .burger{pointer-events:auto;background:var(--green-800);border-col
 }
 @media(max-width:980px){
   .page{padding:20px 16px 44px}
+  /* admin phones/tablets: no hamburger or drawer. Logo + title + Log out on one row, with the page links in a scrolling row
+     right below it, exactly like the client bar */
+  .app-admin .burger,.app-admin .side{display:none}
+  .mbar{gap:10px 10px;padding:10px 14px}
+  .mbar .brand{flex:1 1 0;min-width:0;gap:9px}
+  .mbar .brand img{width:38px;height:38px}
+  .mbar .brand b{font-size:clamp(.7rem,3.4vw,.9rem);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mbar .macct{display:block;flex:none}
+  .mbar .out{padding:6px 11px;font-size:.8rem}
+  .mnav{display:flex;order:3;flex:1 0 100%;gap:4px;margin:0;overflow-x:auto;white-space:nowrap;padding-bottom:2px}
 }
 @media(max-width:640px){
   .topnav .brand span{display:none}
