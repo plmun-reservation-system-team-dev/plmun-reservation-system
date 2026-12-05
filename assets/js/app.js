@@ -389,6 +389,7 @@ const App = (() => {
     }
     document.getElementById('burger')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
     document.body.addEventListener('click', e => { if (document.body.classList.contains('nav-open') && !menu.contains(e.target) && e.target.id !== 'burger') document.body.classList.remove('nav-open'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('nav-open'); });
     document.getElementById('outBtn').onclick = logout;
 
     // ----- idle timeout: 15 minutes without activity -> log out and go to the login page -----
