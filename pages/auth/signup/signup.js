@@ -6,7 +6,50 @@ const idLabel = () => {
   $('#idnoLabel').textContent = student ? 'Student ID number *' : 'Employee ID number *';
   $('#idno').placeholder = student ? '2XXXXXXX' : 'Employee ID number';
 };
-$('#type').onchange = () => { $('#studentOnly').hidden = $('#type').value !== 'Student'; idLabel(); };
+// ---- department / program lists ----
+const DEPTS = [
+  ['CITCS', ['BSIT', 'BSCS', 'ACT']],
+  ['CAS', ['BA Comm', 'BS Psych']],
+  ['IPPG', ['BA PolSci', 'BPA']],
+  ['CBA', ['BSA', 'BSBA', 'BS Entrep']],
+  ['CCJ', ['BS Crim']],
+  ['CTE', ['BEEd', 'BSEd', 'ProfEd (18 units)']],
+  ['ISW', ['BASW / BSSW']],
+  ['IIDE', []],                                    // department only, no degree program
+  ['CGS', ['MBA', 'MPA', 'MAEd', 'MIT', 'MSCA', 'MSCrim / MSCJ']],
+  ['COM', ['MD'], 'COM (PLMun–OsMun)'],
+];
+const OTHER = '__other';
+const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
+(() => {   // students: one dropdown grouped by department, "Others" last
+  const sel = $('#program');
+  sel.append(opt('', 'Select your program / course'));
+  DEPTS.forEach(([dept, progs, label]) => {
+    const g = document.createElement('optgroup'); g.label = label || dept;
+    if (progs.length) progs.forEach(pr => g.append(opt(dept + '|' + pr, pr)));
+    else g.append(opt(dept + '|', dept + ' (department only, no degree program)'));
+    sel.append(g);
+  });
+  sel.append(opt(OTHER, 'Others'));
+  // faculty / staff: department dropdown, "Others" last
+  const ds = $('#deptSel');
+  ds.append(opt('', 'Select your department'));
+  DEPTS.forEach(([dept, , label]) => ds.append(opt(dept, label || dept)));
+  ds.append(opt(OTHER, 'Others'));
+})();
+const isStudent = () => $('#type').value === 'Student';
+const syncRole = () => {
+  const st = isStudent();
+  $('#studentProg').hidden = !st; $('#yearField').hidden = !st;
+  $('#studentOther').hidden = !st || $('#program').value !== OTHER;
+  $('#staffDept').hidden = st;
+  $('#staffOther').hidden = st || $('#deptSel').value !== OTHER;
+  idLabel();
+};
+$('#type').onchange = syncRole;
+$('#program').onchange = syncRole;
+$('#deptSel').onchange = syncRole;
+syncRole();
 
 // ID photo: shrink it in the browser (max 1200 px, JPEG) so it uploads quickly and stays small in the database
 let idPhoto = '';
@@ -42,11 +85,25 @@ $('#idclear').onclick = () => { idPhoto = ''; $('#idphoto').value = ''; $('#idpr
 $('#f').onsubmit = async e => {
   e.preventDefault();
   const d = { last_name: $('#last').value.trim(), first_name: $('#first').value.trim(), middle_initial: $('#mi').value.trim().replace(/\./g, '').toUpperCase(), email: $('#email').value.trim(), user_type: $('#type').value, contact_number: $('#contact').value.trim(),
-    department: $('#dept').value.trim(), course: $('#course').value.trim(), year_level: $('#year').value, password: $('#pw').value,
+    department: '', course: '', year_level: isStudent() ? $('#year').value : '', password: $('#pw').value,
     id_number: $('#idno').value.trim(), id_photo: idPhoto };
   if (!d.last_name || !d.first_name || !d.email || !d.password) return show('Please fill in all required fields.');
   if (d.middle_initial && !/^\p{L}$/u.test(d.middle_initial)) return show('Middle initial must be a single letter.');
   if (!d.id_number) return show(d.user_type === 'Student' ? 'Please enter your student ID number.' : 'Please enter your employee ID number.');
+  if (isStudent()) {
+    const v = $('#program').value;
+    if (!v) return show('Please choose your program / course.');
+    if (v === OTHER) {
+      d.department = $('#deptO').value.trim(); d.course = $('#courseO').value.trim();
+      if (!d.department) return show('Please enter your department.');
+    } else { [d.department, d.course] = v.split('|'); }
+  } else {
+    const v = $('#deptSel').value;
+    if (!v) return show('Please choose your department.');
+    if (v === OTHER) { d.department = $('#deptOther').value.trim(); if (!d.department) return show('Please specify your department.'); }
+    else d.department = v;
+    d.course = '';   // programs only apply to students
+  }
   if (!d.id_photo) return show('Please upload a photo of your PLMun ID.');
   if (d.password.length < 6) return show('Password must be at least 6 characters.');
   if (d.password !== $('#pw2').value) return show('Passwords do not match.');
