@@ -6,7 +6,7 @@ const idLabel = () => {
   $('#idnoLabel').textContent = student ? 'Student ID number *' : 'Employee ID number *';
   $('#idno').placeholder = student ? '2XXXXXXX' : 'Employee ID number';
 };
-// ---- department / program lists ----
+// ---- department -> program/course (cascading dropdowns) ----
 const DEPTS = [
   ['CITCS', ['BSIT', 'BSCS', 'ACT']],
   ['CAS', ['BA Comm', 'BS Psych']],
@@ -15,41 +15,44 @@ const DEPTS = [
   ['CCJ', ['BS Crim']],
   ['CTE', ['BEEd', 'BSEd', 'ProfEd (18 units)']],
   ['ISW', ['BASW / BSSW']],
-  ['IIDE', []],                                    // department only, no degree program
+  ['IIDE', []],                                    // no degree programs
   ['CGS', ['MBA', 'MPA', 'MAEd', 'MIT', 'MSCA', 'MSCrim / MSCJ']],
   ['COM', ['MD'], 'COM (PLMun–OsMun)'],
 ];
 const OTHER = '__other';
 const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
-(() => {   // students: one dropdown grouped by department, "Others" last
-  const sel = $('#program');
-  sel.append(opt('', 'Select your program / course'));
-  DEPTS.forEach(([dept, progs, label]) => {
-    const g = document.createElement('optgroup'); g.label = label || dept;
-    if (progs.length) progs.forEach(pr => g.append(opt(dept + '|' + pr, pr)));
-    else g.append(opt(dept + '|', dept + ' (department only, no degree program)'));
-    sel.append(g);
-  });
-  sel.append(opt(OTHER, 'Others'));
-  // faculty / staff: department dropdown, "Others" last
-  const ds = $('#deptSel');
+const isStudent = () => $('#type').value === 'Student';
+(() => {
+  const ds = $('#dept');
   ds.append(opt('', 'Select your department'));
-  DEPTS.forEach(([dept, , label]) => ds.append(opt(dept, label || dept)));
+  DEPTS.forEach(([d, , label]) => ds.append(opt(d, label || d)));
   ds.append(opt(OTHER, 'Others'));
 })();
-const isStudent = () => $('#type').value === 'Student';
+// the Program / Course list only ever holds the programs of the chosen department (+ Others)
+const fillPrograms = () => {
+  const sel = $('#prog'), d = $('#dept').value, found = DEPTS.find(x => x[0] === d);
+  sel.replaceChildren();
+  if (!found || !found[1].length) { sel.append(opt('', 'Select a department first')); sel.disabled = true; return; }
+  sel.disabled = false;
+  sel.append(opt('', 'Select your program / course'));
+  found[1].forEach(pr => sel.append(opt(pr, pr)));
+  sel.append(opt(OTHER, 'Others'));
+};
 const syncRole = () => {
-  const st = isStudent();
-  $('#studentProg').hidden = !st; $('#yearField').hidden = !st;
-  $('#studentOther').hidden = !st || $('#program').value !== OTHER;
-  $('#staffDept').hidden = st;
-  $('#staffOther').hidden = st || $('#deptSel').value !== OTHER;
+  const st = isStudent(), d = $('#dept').value, deptOther = d === OTHER, noProg = d === 'IIDE';
+  $('#deptOtherField').hidden = !deptOther;
+  $('#deptOtherLbl').textContent = st ? 'Specify Department *' : 'Please specify your department *';
+  $('#deptOther').placeholder = st ? 'Specify your department' : 'Please specify your department';
+  $('#progField').hidden = !st || deptOther || noProg || !d;     // students only; hidden for IIDE and for "Others"
+  $('#courseOField').hidden = !(st && deptOther);                 // Others department: optional program/course textbox
+  $('#progOtherField').hidden = !(st && !deptOther && !noProg && $('#prog').value === OTHER);
+  $('#yearField').hidden = !st;
   idLabel();
 };
 $('#type').onchange = syncRole;
-$('#program').onchange = syncRole;
-$('#deptSel').onchange = syncRole;
-syncRole();
+$('#dept').onchange = () => { fillPrograms(); syncRole(); };
+$('#prog').onchange = syncRole;
+fillPrograms(); syncRole();
 
 // ID photo: shrink it in the browser (max 1200 px, JPEG) so it uploads quickly and stays small in the database
 let idPhoto = '';
@@ -90,19 +93,21 @@ $('#f').onsubmit = async e => {
   if (!d.last_name || !d.first_name || !d.email || !d.password) return show('Please fill in all required fields.');
   if (d.middle_initial && !/^\p{L}$/u.test(d.middle_initial)) return show('Middle initial must be a single letter.');
   if (!d.id_number) return show(d.user_type === 'Student' ? 'Please enter your student ID number.' : 'Please enter your employee ID number.');
-  if (isStudent()) {
-    const v = $('#program').value;
-    if (!v) return show('Please choose your program / course.');
-    if (v === OTHER) {
-      d.department = $('#deptO').value.trim(); d.course = $('#courseO').value.trim();
-      if (!d.department) return show('Please enter your department.');
-    } else { [d.department, d.course] = v.split('|'); }
+  const dv = $('#dept').value;
+  if (!dv) return show('Please choose your department.');
+  if (dv === OTHER) {
+    d.department = $('#deptOther').value.trim();
+    if (!d.department) return show(isStudent() ? 'Please specify your department.' : 'Please specify your department.');
+    d.course = isStudent() ? $('#courseO').value.trim() : '';   // program is optional here, and students only
   } else {
-    const v = $('#deptSel').value;
-    if (!v) return show('Please choose your department.');
-    if (v === OTHER) { d.department = $('#deptOther').value.trim(); if (!d.department) return show('Please specify your department.'); }
-    else d.department = v;
-    d.course = '';   // programs only apply to students
+    d.department = dv;
+    if (!isStudent() || dv === 'IIDE') d.course = '';           // staff/faculty and IIDE have no program
+    else {
+      const pv = $('#prog').value;
+      if (!pv) return show('Please choose your program / course.');
+      if (pv === OTHER) { d.course = $('#progOther').value.trim(); if (!d.course) return show('Please specify your program / course.'); }
+      else d.course = pv;
+    }
   }
   if (!d.id_photo) return show('Please upload a photo of your PLMun ID.');
   if (d.password.length < 6) return show('Password must be at least 6 characters.');
