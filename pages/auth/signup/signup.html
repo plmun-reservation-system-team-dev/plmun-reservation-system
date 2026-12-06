@@ -47,18 +47,13 @@
           <input id="idphoto" type="file" accept="image/jpeg,image/png,image/webp" required>
           <p class="muted small" style="margin:6px 0 0">A clear photo or scan of the front of your PLMun ID. The Property Office uses it to check your account.</p>
           <div id="idprev" class="idprev" hidden><img alt="Preview of your ID photo"><button type="button" class="linkbtn" id="idclear">Remove</button></div></div>
-        <!-- Students: Program / Course dropdown (grouped by department) -->
-        <div class="field" id="studentProg"><label class="f" for="program">Program / Course *</label>
-          <select id="program"></select></div>
-        <div class="row" id="studentOther" hidden>
-          <div class="field"><label class="f" for="deptO">Department *</label><input id="deptO" type="text" maxlength="100" placeholder="Your department"></div>
-          <div class="field"><label class="f" for="courseO">Program / Course (optional)</label><input id="courseO" type="text" maxlength="100" placeholder="Your program or course"></div>
-        </div>
+        <!-- Department first (everyone), then Program / Course (students only; depends on the department) -->
+        <div class="field" id="deptField"><label class="f" for="dept">Department *</label><select id="dept"></select></div>
+        <div class="field" id="deptOtherField" hidden><label class="f" for="deptOther" id="deptOtherLbl">Specify Department *</label><input id="deptOther" type="text" maxlength="100" placeholder="Specify your department"></div>
+        <div class="field" id="progField" hidden><label class="f" for="prog">Program / Course *</label><select id="prog"></select></div>
+        <div class="field" id="progOtherField" hidden><label class="f" for="progOther">Specify Program / Course *</label><input id="progOther" type="text" maxlength="100" placeholder="Specify your program or course"></div>
+        <div class="field" id="courseOField" hidden><label class="f" for="courseO">Specify Program / Course (optional)</label><input id="courseO" type="text" maxlength="100" placeholder="Your program or course"></div>
         <div class="field" id="yearField"><label class="f" for="year">Year level</label><select id="year"><option value="">Select</option><option>1st Year</option><option>2nd Year</option><option>3rd Year</option><option>4th Year</option><option>5th Year</option></select></div>
-        <!-- Faculty / Staff: Department dropdown only (no program) -->
-        <div class="field" id="staffDept" hidden><label class="f" for="deptSel">Department *</label>
-          <select id="deptSel"></select></div>
-        <div class="field" id="staffOther" hidden><label class="f" for="deptOther">Please specify your department *</label><input id="deptOther" type="text" maxlength="100" placeholder="Please specify your department"></div>
         <div class="row">
           <div class="field"><label class="f" for="pw">Password *</label><input id="pw" type="password" autocomplete="new-password" minlength="6" required></div>
           <div class="field"><label class="f" for="pw2">Confirm password *</label><input id="pw2" type="password" autocomplete="new-password" required></div>
