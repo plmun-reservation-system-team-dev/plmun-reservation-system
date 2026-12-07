@@ -41,7 +41,7 @@ const App = (() => {
   };
   // Full-screen logo loader (logo + site name, then the loading bar). It shows:
   //  * whenever the site is opened (the first page of a visit),
-  //  * on index.html (the start / login page) every time it loads,
+  //  * on index.html (the start / login page), Create account and Forgot password every time they load,
   //  * right after logging in / out.
   // Plain page-to-page navigation shows no loading screen.
   const loader = (() => {
@@ -49,7 +49,8 @@ const App = (() => {
     let opened = false;
     try { opened = !!sessionStorage.getItem('plm_opened'); sessionStorage.setItem('plm_opened', '1'); } catch (e) {}
     const path = location.pathname;
-    const atStart = !/\/pages\//.test(path) && /(^|\/)(index\.html?)?$/.test(path);
+    const atStart = (!/\/pages\//.test(path) && /(^|\/)(index\.html?)?$/.test(path))   // index.html / site root
+      || /\/pages\/auth\/(signup|forgot-password)\//.test(path);                        // create account + forgot password
     if (!(afterAuth || atStart || !opened)) return { hide() {} };
     const el = makeCover('brand');
     document.body.prepend(el);
@@ -69,6 +70,28 @@ const App = (() => {
       show() { if (!el) { el = makeCover('page', 'soft off'); document.body.append(el); } void el.offsetWidth; el.classList.remove('off'); setTimeout(() => el && el.classList.add('off'), 8000); },
       hide() { if (el) el.classList.add('off'); },
     };
+  })();
+  // Clicking "Forgot password?" or "Create one" (and the like) shows the logo + "Loading, please wait..." screen while the next page opens.
+  // It hides itself when the browser comes back to this page, and after 8 s at most, so it can never get stuck.
+  // Dashboard / sidebar navigation is not affected (those links do not match).
+  (() => {
+    let el, t;
+    const show = () => {
+      if (!el) { el = makeCover('brand', 'off'); el.style.zIndex = 9600; document.body.append(el); }
+      void el.offsetWidth; el.classList.remove('off');
+      clearTimeout(t); t = setTimeout(hide, 8000);
+    };
+    const hide = () => { clearTimeout(t); if (el) el.classList.add('off'); };
+    document.addEventListener('click', e => {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.target || a.hasAttribute('download')) return;
+      let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
+      if (u.origin !== location.origin && u.protocol !== 'file:') return;
+      if (!/\/pages\/auth\/(forgot-password|signup)\/[^/]*$/.test(u.pathname) || u.pathname === location.pathname) return;
+      show();
+    });
+    addEventListener('pageshow', hide);
   })();
   // page key -> folder under pages/ (the file is <folder-name>/<folder-name>.html)
   const ROUTES = {
