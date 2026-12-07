@@ -71,7 +71,8 @@ tr:hover td{background:#fcfaf3}
 .modal.wide{width:min(860px,100%)}
 .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .x{border:0;background:#f1ecdc;width:34px;height:34px;border-radius:50%;font-size:1.2rem;cursor:pointer}
-.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--green-900);color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;z-index:99;box-shadow:0 12px 30px -8px rgba(0,0,0,.4);max-width:90vw}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--green-900);color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;z-index:99;box-shadow:0 12px 30px -8px rgba(0,0,0,.4);max-width:90vw;pointer-events:none}   /* a message must never block taps on the links / buttons underneath it (e.g. "Log in" on phones) */
+.toast a,.toast button{pointer-events:auto}
 .toast.bad{background:var(--red)}
 
 /* equipment popup: info + reviews (catalog and admin inventory) */
@@ -94,3 +95,8 @@ tr:hover td{background:#fcfaf3}
 .rv-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .rv p{margin:4px 0}
 @media(max-width:640px){.eqv{grid-template-columns:1fr}}
+
+/* auth pages (login / sign up / forgot password): bigger, reliable tap targets for the links under the forms, and no 100vh cut-off on phones */
+.panel .alt a{display:inline-block;padding:12px 8px;margin:-12px -8px;position:relative;z-index:2;touch-action:manipulation;-webkit-tap-highlight-color:rgba(26,77,46,.15)}
+.panel{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+@supports(min-height:100dvh){.stage{min-height:100dvh}}
