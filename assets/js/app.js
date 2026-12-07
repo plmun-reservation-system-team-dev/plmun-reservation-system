@@ -88,8 +88,13 @@ const App = (() => {
       if (!a || a.target || a.hasAttribute('download')) return;
       let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
       if (u.origin !== location.origin && u.protocol !== 'file:') return;
-      if (!/\/pages\/auth\/(forgot-password|signup)\/[^/]*$/.test(u.pathname) || u.pathname === location.pathname) return;
+      const toAuth = /\/pages\/auth\/(forgot-password|signup)\/[^/]*$/.test(u.pathname);
+      const toLogin = /\/pages\/auth\//.test(location.pathname) && !/\/pages\//.test(u.pathname) && /(^|\/)(index\.html?)?$/.test(u.pathname);   // "Log in" link on the sign-up / forgot-password pages
+      if (!(toAuth || toLogin) || (u.pathname === location.pathname && u.search === location.search)) return;
       show();
+      // navigate explicitly too, so the tap always works on phones (some mobile browsers drop the default action of small links)
+      e.preventDefault();
+      setTimeout(() => { location.href = a.href; }, 30);
     });
     addEventListener('pageshow', hide);
   })();
