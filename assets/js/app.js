@@ -34,7 +34,7 @@ const App = (() => {
     const el = document.createElement('div');
     el.className = 'plm-cover ' + extra; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     el.innerHTML = kind === 'brand'
-      ? '<img src="' + ROOT + 'assets/img/logo.png" alt=""><h2>PLMun Equipment Reservation &amp; Borrowing (SEERBMS)</h2><p>Loading, please wait…</p>'
+      ? '<img src="' + ROOT + 'assets/img/logo.png" alt=""><h2>PLMun Equipment Reservation &amp; Borrowing</h2><p>Loading, please wait…</p>'
         + '<l-zoomies size="120" stroke="5" bg-opacity="0.15" speed="1.4" color="#1a4d2e"></l-zoomies>'
       : '<div class="pw"><span class="plm-pulsar" style="--uib-size:36px"></span><span>Please wait…</span></div>';
     return el;
