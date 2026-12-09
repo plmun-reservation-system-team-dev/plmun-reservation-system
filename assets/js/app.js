@@ -427,7 +427,7 @@ const App = (() => {
       const top = menu = document.createElement('header');
       top.className = 'topnav';
       top.innerHTML = `<div class="topnav-in">
-        <a class="brand" href="${url('home')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>Pamantasan ng Lungsod ng Muntinlupa</b><span>Reservation &amp; Borrowing</span></div></a>
+        <a class="brand" href="${url('home')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>PLMun Equipment Reservation &amp; Borrowing</b></div></a>
         <nav class="links" aria-label="Main navigation">${USER_NAV.map(link).join('')}</nav>
         <div class="acct"><div class="who">${esc(user.first_name || user.name)}<small>${esc(user.type)}</small></div><button class="out" id="outBtn">Log out</button></div></div>`;
       nav.replaceWith(top);
