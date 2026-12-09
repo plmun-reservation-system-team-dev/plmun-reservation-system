@@ -34,7 +34,7 @@ const App = (() => {
     const el = document.createElement('div');
     el.className = 'plm-cover ' + extra; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     el.innerHTML = kind === 'brand'
-      ? '<img src="' + ROOT + 'assets/img/logo.png" alt=""><h2>PLMUN Reservation System</h2><p>Loading, please wait…</p>'
+      ? '<img src="' + ROOT + 'assets/img/logo.png" alt=""><h2>PLMun Equipment Reservation &amp; Borrowing (SEERBMS)</h2><p>Loading, please wait…</p>'
         + '<l-zoomies size="120" stroke="5" bg-opacity="0.15" speed="1.4" color="#1a4d2e"></l-zoomies>'
       : '<div class="pw"><span class="plm-pulsar" style="--uib-size:36px"></span><span>Please wait…</span></div>';
     return el;
@@ -406,12 +406,12 @@ const App = (() => {
       const side = menu = document.createElement('aside');
       side.className = 'side';
       side.setAttribute('aria-label', 'Main navigation');
-      side.innerHTML = `<a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>PLMun Property Office<span class="tag">ADMIN</span></b><span>Reservation &amp; Borrowing</span></div></a>
+      side.innerHTML = `<a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt="PLMun logo"><div><b>PLMun Equipment Reservation &amp; Borrowing<span class="tag">ADMIN</span></b><span>Property Office</span></div></a>
         ${ADMIN_NAV.map(link).join('')}<div class="sp"></div>
         <div class="me"><b>${esc(user.name)}</b>${esc(user.email)}</div><button class="out" id="outBtn">Log out</button>`;
       const mbar = document.createElement('header');
       mbar.className = 'mbar';
-      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Property Office<span class="tag">ADMIN</span></b></div></a>
+      mbar.innerHTML = `<button class="burger" id="burger" aria-label="Open menu">☰</button><a class="brand" href="${url('admin-dashboard')}"><img src="${asset('assets/img/logo.png')}" alt=""><div><b>PLMun Equipment Reservation &amp; Borrowing<span class="tag">ADMIN</span></b></div></a>
         <div class="macct"><button class="out" id="outBtn2">Log out</button></div>
         <nav class="mnav" aria-label="Pages">${ADMIN_NAV.map(link).join('')}</nav>`;
       const main = document.createElement('div');
