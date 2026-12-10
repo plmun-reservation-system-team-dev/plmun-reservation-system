@@ -165,6 +165,27 @@ window.LocalAPI = (() => {
     return sendMail(u.email, `Your reservation #${r.reservation_id} is ready for release`, html, text, name);
   }
 
+  /* Tell the Property Office (a Gmail inbox) every time someone sends in a new reservation request. Never blocks or fails the booking. */
+  const ADMIN_NOTIFY_EMAIL = 'plmunreservationsystemteam@gmail.com';
+  async function notifyAdminNew(id) {
+    try {
+      const r = find(db.res, 'reservation_id', id);
+      if (!r) return;
+      const u = find(db.users, 'user_id', r.user_id) || {}, name = u.first_name ? fullName(u) : 'A user';
+      const items = db.ri.filter(i => i.reservation_id === id).map(i => ({ q: i.quantity_requested, n: (find(db.eq, 'equipment_id', i.equipment_id) || {}).equipment_name || 'Equipment' }));
+      const fmt = t => { const [H, M] = t.split(':'); return `${H % 12 || 12}:${M} ${H < 12 ? 'AM' : 'PM'}`; };
+      const when = new Date(r.event_date + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + fmt(r.start_time) + ' - ' + fmt(r.end_time);
+      const html = shell(`<p><b>New reservation request #${r.reservation_id}</b> is waiting for your approval.</p>
+        <p><b>Requested by:</b> ${h(name)}${u.email ? ' (' + h(u.email) + ')' : ''}<br><b>Event:</b> ${h(r.event_name)}<br><b>When:</b> ${h(when)}<br><b>Venue:</b> ${h(r.event_location)}</p>
+        <p style="margin-bottom:4px"><b>Items</b></p><ul style="margin-top:0">${items.map(i => `<li>${i.q} &times; ${h(i.n)}</li>`).join('')}</ul>
+        ${r.purpose ? `<p><b>Purpose:</b> ${h(r.purpose)}</p>` : ''}<p>Log in to the admin dashboard &rarr; Reservations to approve or reject it.</p>`);
+      const text = `New reservation request #${r.reservation_id}\nRequested by: ${name}${u.email ? ' (' + u.email + ')' : ''}\nEvent: ${r.event_name}\nWhen: ${when}\nVenue: ${r.event_location}\n\nItems:\n${items.map(i => `- ${i.q} x ${i.n}`).join('\n')}\n\nOpen the admin dashboard > Reservations to approve or reject it.`;
+      await Promise.race([
+        sendMail((CFG().adminNotifyEmail || ADMIN_NOTIFY_EMAIL), `New reservation request #${r.reservation_id} - ${r.event_name}`, html, text, 'Property Office'),
+        new Promise(res => setTimeout(res, 5000)),
+      ]);
+    } catch (e) { /* the reservation is already saved; a failed notice must not break it */ }
+  }
   /* ---------- endpoints ---------- */
   const E = {};
 
@@ -454,6 +475,7 @@ window.LocalAPI = (() => {
       const rid = nextId('res');
       db.res.push({ reservation_id: rid, user_id: u.id, admin_id: null, event_name: name, event_date: date, start_time: hhmmss(start), end_time: hhmmss(end), event_location: loc, purpose: purpose || null, reservation_date: now(), reservation_status: 'Pending', approval_remarks: null });
       for (const [eid, qty] of Object.entries(clean)) db.ri.push({ reservation_item_id: nextId('ri'), reservation_id: rid, equipment_id: +eid, quantity_requested: qty });
+      await notifyAdminNew(rid);
       return { reservation_id: rid };
     }
     if (action === 'cancel') {
