@@ -122,7 +122,11 @@ window.LocalAPI = (() => {
     return m;
   }
   function refreshOverdue() {
-    for (const b of db.bor) if (['Borrowed', 'Partially Returned'].includes(b.borrowing_status) && parse(b.expected_return_datetime) < new Date()) b.borrowing_status = 'Overdue';
+    const t = new Date();
+    for (const b of db.bor) {
+      if (['Borrowed', 'Partially Returned'].includes(b.borrowing_status) && parse(b.expected_return_datetime) < t) b.borrowing_status = 'Overdue';
+      queueReminder(b, t);   // Due-Soon / Overdue e-mail (admin page loads only, once per borrowing)
+    }
   }
   const unpaidFor = uid => db.pen.filter(p => p.penalty_status === 'Unpaid' && uid === (find(db.res, 'reservation_id', find(db.bor, 'borrowing_id', p.borrowing_id)?.reservation_id) || {}).user_id)
     .reduce((a, p) => a + Number(p.amount), 0);
@@ -132,14 +136,14 @@ window.LocalAPI = (() => {
   const reviewed = (rid, eid) => db.rev.some(v => v.reservation_id === rid && v.equipment_id === eid);
 
   /* ---------- e-mail (EmailJS, because a static site has no mail server) ---------- */
-  async function sendMail(to, subject, html, text, name) {
+  async function sendMail(to, subject, html, text, name, extra = {}, templateId = '') {
     const c = CFG().emailjs || {};
     if (!c.serviceId || !c.templateId || !c.publicKey)
       return [false, 'Email is not set up on this site yet. Add your EmailJS keys in assets/js/site-config.js (see README).'];
     try {
       const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ service_id: c.serviceId, template_id: c.templateId, user_id: c.publicKey, template_params: { to_email: to, to_name: name || '', subject, html, message: text } }),
+        body: JSON.stringify({ service_id: c.serviceId, template_id: templateId || c.templateId, user_id: c.publicKey, template_params: { to_email: to, to_name: name || '', subject, html, message: text, ...extra } }),
       });
       const t = await r.text();
       if (!r.ok) throw new Error(t || r.status);
@@ -186,6 +190,60 @@ window.LocalAPI = (() => {
       ]);
     } catch (e) { /* the reservation is already saved; a failed notice must not break it */ }
   }
+  /* ---------- Due-Soon / Overdue reminder e-mails (online mode, sent when an ADMIN page loads) ----------
+   * refreshOverdue() queues a reminder; processReminders() (below, after the save) claims it in the database first
+   * (borrowing.due_soon_reminded / overdue_reminded, so each person gets ONE e-mail per alert, even if several admins
+   * refresh at once) and only then sends it through EmailJS. */
+  const DUE_SOON_MS = 2 * 3600e3;                       // "due soon" = due within the next 2 hours
+  const pendingReminders = new Map(), doneReminders = new Set();
+  const fmtWhen = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  function queueReminder(b, t) {
+    if (!CLOUD() || !cloudMe || cloudMe.role !== 'admin') return;
+    const due = parse(b.expected_return_datetime);
+    let kind = null;
+    if (b.borrowing_status === 'Overdue') { if (!b.overdue_reminded) kind = 'overdue'; }
+    else if (['Borrowed', 'Partially Returned'].includes(b.borrowing_status) && due > t && due - t <= DUE_SOON_MS && !b.due_soon_reminded) kind = 'due_soon';
+    const key = b.borrowing_id + ':' + kind;
+    if (!kind || pendingReminders.has(key) || doneReminders.has(key)) return;
+    const r = find(db.res, 'reservation_id', b.reservation_id), u = r && find(db.users, 'user_id', r.user_id);
+    if (!u || !u.email) return;
+    const items = db.ri.filter(i => i.reservation_id === r.reservation_id).map(i => ({ q: i.quantity_requested, n: find(db.eq, 'equipment_id', i.equipment_id)?.equipment_name || 'Item' }));
+    pendingReminders.set(key, { key, id: b.borrowing_id, kind, due, to: u.email, name: fullName(u), event: r.event_name, loc: r.event_location, items });
+  }
+  function reminderMail(j) {
+    const late = j.kind === 'overdue', mins = Math.max(1, Math.round((j.due - new Date()) / 60000)), hrs = Math.max(1, Math.ceil((new Date() - j.due) / 3.6e6));
+    const dueTxt = fmtWhen(j.due), list = j.items.map(i => `${i.q} x ${i.n}`);
+    const subject = late ? `OVERDUE: please return your borrowed items (Borrowing #${j.id})` : `Reminder: your borrowed items are due soon (Borrowing #${j.id})`;
+    const intro = late
+      ? `Your borrowed items for <b>${h(j.event)}</b> were due on <b>${h(dueTxt)}</b> and have <b>not been returned yet</b>. A late fee of <b>PHP ${money(LATE_FEE_PER_HOUR)} per hour</b> applies until they are returned (about PHP ${money(hrs * LATE_FEE_PER_HOUR)} so far, ${hrs} hour(s) late).`
+      : `Your borrowed items for <b>${h(j.event)}</b> are due back in about <b>${mins >= 90 ? Math.round(mins / 60) + ' hour(s)' : mins + ' minute(s)'}</b> (<b>${h(dueTxt)}</b>). Please return them to the Property Office on time to avoid a late fee of PHP ${money(LATE_FEE_PER_HOUR)} per hour.`;
+    const html = shell(`<p>Hi ${h(j.name)},</p><p>${intro}</p><p style="margin-bottom:4px"><b>Items</b></p><ul style="margin-top:0">${j.items.map(i => `<li>${i.q} &times; ${h(i.n)}</li>`).join('')}</ul>
+      <p>${late ? 'Please return them as soon as possible.' : 'Thank you!'}</p>`);
+    const text = `Hi ${j.name},\n\n` + (late
+      ? `Your borrowed items for ${j.event} were due on ${dueTxt} and have not been returned yet. A late fee of PHP ${money(LATE_FEE_PER_HOUR)} per hour applies until they are returned (about PHP ${money(hrs * LATE_FEE_PER_HOUR)} so far).`
+      : `Your borrowed items for ${j.event} are due back at ${dueTxt}. Late returns are charged PHP ${money(LATE_FEE_PER_HOUR)} per hour.`)
+      + `\n\nItems:\n${list.map(x => '- ' + x).join('\n')}\n\nPLMun Property Office`;
+    const extra = { alert_type: late ? 'Overdue' : 'Due Soon', borrowing_id: j.id, event_name: j.event, event_location: j.loc || '', due_datetime: dueTxt, items: list.join(', '),
+      late_fee_per_hour: 'PHP ' + money(LATE_FEE_PER_HOUR), hours_late: late ? hrs : 0, estimated_late_fee: late ? 'PHP ' + money(hrs * LATE_FEE_PER_HOUR) : 'PHP 0.00' };
+    return [subject, html, text, extra];
+  }
+  async function processReminders() {
+    const c = CFG().emailjs || {};
+    const jobs = [...pendingReminders.values()]; pendingReminders.clear();
+    if (!jobs.length || !c.serviceId || !(c.reminderTemplateId || c.templateId) || !c.publicKey) return;   // e-mail not set up: do nothing (flags stay false)
+    for (const j of jobs) {
+      if (doneReminders.has(j.key)) continue;
+      doneReminders.add(j.key);                          // at most one attempt per page load
+      try {
+        if (!await rpc('set_reminder', { p_borrowing_id: j.id, p_kind: j.kind, p_value: true })) continue;   // someone else already sent it
+        const [subject, html, text, extra] = reminderMail(j);
+        const [ok, msg] = await sendMail(j.to, subject, html, text, j.name, extra, c.reminderTemplateId);
+        if (!ok) { console.warn('Reminder e-mail failed:', msg); await rpc('set_reminder', { p_borrowing_id: j.id, p_kind: j.kind, p_value: false }); }   // try again next time
+        await new Promise(r => setTimeout(r, 1100));    // EmailJS free plan: about 1 e-mail per second
+      } catch (e) { console.warn('Reminder failed:', e && e.message || e); }
+    }
+  }
+
   /* ---------- endpoints ---------- */
   const E = {};
 
@@ -852,6 +910,7 @@ window.LocalAPI = (() => {
       const out = await E[file]({ method, q: new URLSearchParams(query || ''), body: body || {}, form });
       try { await flush(); }
       catch (e) { if (e.code === '23505' && attempt < 2) continue; throw e; }   // someone saved at the same moment: reload and redo
+      processReminders().catch(() => {});   // Due-Soon / Overdue e-mails (admins only), in the background
       return { ok: true, ...out };
     }
   }
@@ -864,6 +923,7 @@ window.LocalAPI = (() => {
       if (!cloudMe) return { user: null };
       const a = { ...cloudMe };
       refreshOverdue();
+      if (a.role === 'admin') { try { await flush(); } catch (e) {} processReminders().catch(() => {}); }   // save new Overdue statuses + send reminders on every admin page load
       if (a.role === 'user') {
         a.unpaid = unpaidFor(a.id);
         a.notify = db.pen.filter(p => p.penalty_status === 'Unpaid').length
